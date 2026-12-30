@@ -1,0 +1,125 @@
+{
+ "license": [
+  "CC Attribution 4.0",
+  "https://creativecommons.org/licenses/by/4.0/"
+ ],
+ "note": "Модели упрощены и изменены для игры. CLS сделан из E-класса.",
+ "models": [
+  [
+   "ВАЗ-2104",
+   "VAZ-2104 FREE",
+   "vsevolod_smoki",
+   "https://sketchfab.com/3d-models/ba563a31b4754a66a5f0e7f893145922"
+  ],
+  [
+   "BMW M5 E39",
+   "BMW Alpina B10 E39",
+   "Ciasny",
+   "https://sketchfab.com/3d-models/113469cb9f184bfd9b8d43f8c9fed4e1"
+  ],
+  [
+   "Nissan Skyline GT-R R34",
+   "Nissan Skyline R34 GT-R",
+   "Lexyc16",
+   "https://sketchfab.com/3d-models/ff8fb2251dfa4bb9979e7022c5a6666c"
+  ],
+  [
+   "Mercedes-Benz CLS 63 AMG",
+   "Mercedes-Benz E-Class (W212)",
+   "savelliy07",
+   "https://sketchfab.com/3d-models/9b70707fd2304f578175158564719c5d"
+  ],
+  [
+   "Mercedes-Benz G63 AMG",
+   "Mercedes Benz G-class W263",
+   "Lexyc16",
+   "https://sketchfab.com/3d-models/1a2a52b16cad4e618af347461817895c"
+  ],
+  [
+   "Dodge Challenger",
+   "Dodge Challenger",
+   "DodgeMexico",
+   "https://sketchfab.com/3d-models/749497d4a4054240b81305d120b6d18d"
+  ],
+  [
+   "Porsche 911 Turbo",
+   "FREE 1975 Porsche 911 (930) Turbo",
+   "Lionsharp Studios",
+   "https://sketchfab.com/3d-models/8568d9d14a994b9cae59499f0dbed21e"
+  ],
+  [
+   "Aston Martin DB11",
+   "2017 Aston Martin DB11",
+   "Haris3D",
+   "https://sketchfab.com/3d-models/936854ba7dde46f09a47d355d433808c"
+  ],
+  [
+   "Mercedes-AMG GT R",
+   "Mercedes-Benz AMG GT-R (2017)",
+   "SimonStrikesBack",
+   "https://sketchfab.com/3d-models/2c21b97ff3dc4fc3b1ef9e4bb0164318"
+  ],
+  [
+   "Lamborghini Centenario",
+   "Lamborghini Centenario LP-770 Interior SDC",
+   "Lambo_SC04",
+   "https://sketchfab.com/3d-models/d679af35b5694301a185c7454a700c73"
+  ],
+  [
+   "Bugatti Veyron",
+   "Bugatti Veyron 16.4 Super Sport",
+   "andikapratamaw",
+   "https://sketchfab.com/3d-models/0ee4c65face949efa4500deb17c79150"
+  ],
+  [
+   "McLaren P1 GTR",
+   "Free McLaren P1 GTR",
+   "ALIEEEN",
+   "https://sketchfab.com/3d-models/d805bec04cf5407fa7c036c20c726d39"
+  ],
+  [
+   "Koenigsegg Agera RS",
+   "Koenigsegg Agera RS",
+   "RongstadJ",
+   "https://sketchfab.com/3d-models/a30e098257254fcfa1323f2841e26d13"
+  ],
+  [
+   "Koenigsegg Gemera",
+   "Free Koenigsegg Gemera",
+   "ALIEEEN",
+   "https://sketchfab.com/3d-models/8bae74bd359940508717afb5c1f212a3"
+  ],
+  [
+   "Динозавры",
+   "Animated T-Rex Dinosaur Biting Attack Loop",
+   "LasquetiSpice",
+   "https://sketchfab.com/3d-models/5bbcadb7d9274843abb5ada35767dba1"
+  ],
+  [
+   "Динозавры",
+   "Tyrannosaurus Rex Lowpoly",
+   "pikabobalex",
+   "https://sketchfab.com/3d-models/516dbe9717554e74b0bfcbb77a431b17"
+  ],
+  [
+   "Роботы",
+   "Robot M.A.N.U.L.",
+   "Andrei Milin",
+   "https://sketchfab.com/3d-models/9e95bc80bfa643d8b890cfa4f83e8b3d"
+  ]
+ ],
+ "other": [
+  [
+   "Тела бойцов, движения, зрители и баран",
+   "Microsoft Rocketbox",
+   "MIT",
+   "https://github.com/microsoft/Microsoft-Rocketbox"
+  ],
+  [
+   "Предметы, текстуры и небо",
+   "Poly Haven",
+   "CC0",
+   "https://polyhaven.com"
+  ]
+ ]
+}

@@ -1,5 +1,6 @@
 // Playing together. One player opens a room and gets a code, the others type it in.
 // Every computer moves its own fighter, so the controls never lag; enemies, health and rounds belong to whoever opened the room.
+import { stride } from './people.js';
 import * as THREE from 'three';
 import { RAPIER, P, GR, castN, G } from './phys.js';
 import { W, byId } from './world.js';
@@ -86,7 +87,7 @@ Fighter.prototype.nstep=function(dt){ const b=this.nb,C=this.net?.clock||N.clock
     if((this.id+(rr0++))%5===0||this.gy===undefined){const h=castN(p,DN,(W.holes||W.killY!==undefined?8:4)*this.size,G.STATIC|G.PROP,this.c);this.gy=h?p.y-h.timeOfImpact:-50;}else if(this.gr)this.gy=p.y-.6*this.size;
   }
   const A2=this.atk;if(A2){A2.t+=dt*A2.sp;const a=A2.a,k=A2.t/a.t;if(a.spin)this.spinA=0;if(a.quake&&!A2.q&&(a.air?this.gr&&A2.t>.12:k>.56)){A2.q=true;const m=W.mute;W.mute=1;this.quake(a.quake);W.mute=m;}if(k>=1||a.air&&this.gr&&A2.t>.16)this.atk=null;}
-  const hs=Math.hypot(this.v.x,this.v.z);if(this.gr&&hs>.6&&!this.down){const o=this.phase;this.phase+=hs*dt*2.55/this.size;if(Math.floor(o/Math.PI)!==Math.floor(this.phase/Math.PI)&&hs>2){play('step',this.cp);if(this.sprint&&hs>6)FX.dust(t2.set(this.cp.x,this.gy+.05,this.cp.z),.28,W.dust);}}
+  const hs=Math.hypot(this.v.x,this.v.z);if(this.gr&&hs>.6&&!this.down){const o=this.phase;this.phase+=hs*dt*(this.J.hd?6.283/stride(hs/this.size):2.55)/this.size;if(Math.floor(o/Math.PI)!==Math.floor(this.phase/Math.PI)&&hs>2){play('step',this.cp);if(this.sprint&&hs>6)FX.dust(t2.set(this.cp.x,this.gy+.05,this.cp.z),.28,W.dust);}}
   if(this.held&&!(this.held instanceof Fighter)){const o=this.held;if(!o.body)this.held=null;else if(N.host){o.body.setTranslation({x:this.cp.x,y:this.cp.y+.78*this.size+o.r*.8,z:this.cp.z},true);o.body.setLinvel({x:this.v.x,y:0,z:this.v.z},true);o.body.setAngvel({x:0,y:0,z:0},true);o.live=2;}}
   if(this.dead){this.deadT=(this.deadT||0)+dt;if(N.host&&this.deadT>2.6)this.remove(true);} };
 let rr0=0;const t1=V(),t2=V(),q1=new THREE.Quaternion(),q2=new THREE.Quaternion(),DN={x:0,y:-1,z:0};

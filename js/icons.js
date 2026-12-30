@@ -28,6 +28,7 @@ export const IC={
   coin:s('<circle cx="24" cy="24" r="18" fill="#ffd21e"/><path d="M24 14v20M17 18h14"/>'),
   drift:s('<path d="M9 40c0-14 6-22 20-24" /><path d="M24 7l11 8-8 11" fill="#fff"/><path d="M18 42c1-6 4-10 9-13"/>'),
   nitro:s('<path d="M27 4L11 27h11l-4 17 19-25H26z" fill="#fff"/>'),
+  cam:s('<path d="M5 15h26a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z" fill="#fff"/><path d="M35 23l9-6v18l-9-6z" fill="#fff"/><circle cx="20" cy="26" r="5"/>'),
   brake:s('<path d="M16 5h16l11 11v16L32 43H16L5 32V16z" fill="#ff5a5f"/><path d="M15 24h18" stroke="#fff" stroke-width="5"/>'),
   back:s('<path d="M20 10L7 22l13 12v-8c9-1 15 2 20 10 0-14-8-20-20-20z" fill="#fff"/>'),
   i_pepper:s('<path d="M33 13c6 10-4 27-24 28 10-6 9-14 11-21 2-8 9-10 13-7z" fill="#ff3b1f"/><path d="M31 13c0-4 2-7 6-8"/>'),

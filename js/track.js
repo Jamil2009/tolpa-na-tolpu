@@ -1,9 +1,9 @@
 // The road: a smooth closed line through control points, the surface with kerbs, barriers, land around it, boosts, boxes and coins.
 import * as THREE from 'three';
-import { proc, Q, time } from './gfx.js';
+import { proc, Q, time, road } from './gfx.js';
 import { RAPIER, P, GR, fixed, box } from './phys.js';
-import { kit, MAT, PRIM } from './models.js';
-import { add, inst, M, T as tx, u, C, setH, tick } from './build.js';
+import { kit, MAT, PRIM, freeTextures } from './models.js';
+import { add, inst, chunks, M, T as tx, u, C, setH, tick } from './build.js';
 import { V, clamp, lerp, damp } from './util.js';
 import { TRACKS, THEMES } from './tracks.js';
 const {S,T,Cy,RB,Co}=PRIM, YU=V(0,1,0), CU=.85; // width of the kerb
@@ -47,13 +47,23 @@ export const LINES=(o={})=>`float x=vRd.x,s=vRd.y,hw=vRd.z,ax=abs(x),dst=length(
   float edge=1.-smoothstep(.07,.07+aw,abs(ax-hw+.45));float mid=(1.-smoothstep(.07,.07+aw,ax))*step(fract(s/9.),.44);float wear=.55+.45*smoothstep(.30,.62,fbm(vec3(p.xz*.9,3.)));col=mix(col,${o.line||'vec3(.86,.86,.82)'},max(edge,mid*${(o.mid??1).toFixed(1)})*wear);
   if(ax>hw){float sp=step(.5,fract(s/3.));col=mix(${o.k1||'vec3(.72,.05,.04)'},${o.k2||'vec3(.85,.85,.82)'},sp)*(.75+.35*fbm(p*1.3));rough=.55;nw=vec3(0.);}
   if(s>2.&&s<5.6&&ax<hw){vec2 c=floor(vec2(x,s-2.)/.9);col=mix(vec3(.05),vec3(.92),mod(c.x+c.y,2.));rough=.5;}`;
-export const asphalt=(k,o={})=>proc('rd'+k,`vec3 a=texture2D(Ad,p.xz*.22).rgb,b=texture2D(Ad,p.xz*.09+.3).rgb,nn=texture2D(An,p.xz*.22).rgb*2.-1.;col=mix(a,b,.45)*${o.b||'1.25'}*TA*(.75+.5*fbm(vec3(p.xz*.06,2.)));col=mix(vec3(dot(col,vec3(.3,.59,.11))),col,.22)*vec3(.97,1.,1.07);float lat=vRd.x/vRd.z;float gr=exp(-pow((abs(lat)-.42)*3.4,2.));col*=1.-.28*gr;rough=.82-.12*gr;nw=normalize(vec3(nn.x,0.,-nn.y)*.8+n*max(nn.z,.3));${o.wet?`float pd=smoothstep(.56,.64,fbm(vec3(p.xz*.13,6.)));rough=mix(rough,.06,pd);col*=1.-.4*pd;nw=mix(nw,n,pd);`:''}${LINES(o)}${o.extra||''}`,{world:true,...RD},{Ad:u(tx('worn_asphalt','d')),An:u(tx('worn_asphalt','n')),TA:C(o.tint||'#ffffff'),...o.u});
+const WET=(pud,k,film)=>`{// water: puddles in the hollows, a thin film everywhere in the rain. The mirror picture is sharp in a puddle and blurred on the film
+float pd=smoothstep(.57-.09*uRain,.65-.07*uRain,fbm(vec3(p.xz*.13,6.)))*max(${pud.toFixed(1)},uRain)*step(abs(vRd.x),vRd.z);float wt=max(pd,max(uRain*${k.toFixed(2)},${film.toFixed(2)}));vec3 rn=n,b0=dot(nw,nw)>0.?nw:n;
+if(wt>.01){vec2 rp=vec2(0.);if(uRain>.01){float ld=smoothstep(26.,8.,length(vViewPosition));for(int i=0;i<2;i++){vec2 g=p.xz*(1.7+float(i)*.9)+float(i)*3.7,id=floor(g),f=fract(g)-.5;float h=h31(vec3(id,float(i))),tq=fract(uT*(1.1+h*.5)+h*7.);vec2 o=(vec2(fract(h*13.),fract(h*29.))-.5)*.5;float r=length(f-o),w=sin((r-tq*.45)*46.)*smoothstep(.07,.0,abs(r-tq*.45))*(1.-tq);rp+=(f-o)/(r+.01)*w*ld;}}
+rn=normalize(mix(b0,n,.35+.65*pd)+vec3(rp.x,0.,rp.y)*.22);nw=rn;col*=1.-.48*wt;rough=mix(rough,mix(.34,.07,pd),wt);
+if(uMk>.5){vec3 vd=normalize(cameraPosition-p);vec4 q=uMm*vec4(p,1.);vec2 uv=q.xy/q.w+(b0.xz*(.030*(1.-pd)+.002)+rp*.03)*vec2(1.,1.6);float F=.03+.80*pow(1.-max(0.,dot(vd,n)),3.6);vec3 rf=min(texture2D(uMir,uv,mix(2.6,.2,pd)).rgb,vec3(7.));glow+=rf*F*wt;rough=mix(rough,.62,wt);}}
+if(uHk>.01){vec3 d=p-uHp;float a=dot(d,uHd);if(a>.5){vec3 sd=normalize(cross(uHd,vec3(0.,1.,0.)));float x=dot(d,sd);float k=0.;for(int i=0;i<2;i++){float e=x+(i==0?.55:-.55),w=.55+a*.23;k+=exp(-e*e/(w*w));}k*=smoothstep(.5,4.,a)*exp(-a*.052)*uHk;glow+=col*vec3(1.,.94,.82)*k*2.3;}}}`;
+const RU={uMir:road.uMir,uMm:road.uMm,uMk:road.uMk,uRain:road.uRain,uHp:road.uHp,uHd:road.uHd,uHk:road.uHk};
+export const roadMat=(k,body,uni={},{pud=0,wet=.6,film=0}={})=>{const m=proc(k,body+WET(pud,wet,film),{world:true,...RD},{...uni,...RU});m.userData.road=1;return m;};
+export const asphalt=(k,o={})=>roadMat('rd'+k,`vec3 a=texture2D(Ad,p.xz*.22).rgb,b=texture2D(Ad,p.xz*.09+.3).rgb,nn=texture2D(An,p.xz*.22).rgb*2.-1.;col=mix(a,b,.45)*${o.b||'1.25'}*TA*(.75+.5*fbm(vec3(p.xz*.06,2.)));col=mix(vec3(dot(col,vec3(.3,.59,.11))),col,.22)*vec3(.97,1.,1.07);float lat=vRd.x/vRd.z;float gr=exp(-pow((abs(lat)-.42)*3.4,2.));col*=1.-.28*gr;rough=.82-.12*gr;nw=normalize(vec3(nn.x,0.,-nn.y)*.8+n*max(nn.z,.3));col*=1.-.30*smoothstep(.62,.70,fbm(vec3(p.xz*.045,11.)))*step(.5,fbm(vec3(p.zx*.02,4.)));{float cr=abs(fbm(vec3(p.xz*.34,8.))-.5);col*=1.-.35*smoothstep(.012,.0,cr)*smoothstep(.55,.62,fbm(vec3(p.xz*.05,5.)));}
+${LINES(o)}
+${o.extra||''}`,{Ad:u(tx('worn_asphalt','d')),An:u(tx('worn_asphalt','n')),TA:C(o.tint||'#ffffff'),...o.u},{pud:o.wet?1:0});
 
 // ---- barriers of every kind. All stand right behind the kerb
 const post=(o,off,step,f)=>{const L=[],d=Math.round(step/o.st);for(let i=0;i<o.n;i+=d)if(!o.fl[i].gap&&o.fl[i].rail)for(const s of [-1,1]){const p=V().copy(o.p[i]).addScaledVector(o.r[i],s*(o.w[i]+CU+off)),e=new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(o.r[i].clone().negate(),o.up[i],o.t[i]));L.push([p.x,p.y,p.z,e.x,e.y,e.z,1,f?.(i,s)]);}return L;};
 export const rails={
   concrete(o,m){for(const s of [-1,1])band(o,(i,w)=>[[0,-.6],[.04,.18],[.16,.95],[.34,.95],[.50,-.6]].map(([a,b])=>[s*(w+CU+a),b]),m,{has:i=>!o.fl[i].gap&&o.fl[i].rail,flip:s>0,len:1,cast:1});},
-  guard(o,m,pm){for(const s of [-1,1])band(o,(i,w)=>[[.10,.46],[.02,.52],[.02,.60],[.09,.65],[.02,.70],[.02,.78],[.10,.84]].map(([a,b])=>[s*(w+CU+a),b]),m,{has:i=>!o.fl[i].gap&&o.fl[i].rail,flip:s>0,len:1});inst(RB(.12,1.5,.16,.02).translate(0,.10,0),pm,post(o,.18,4),false);},
+  guard(o,m,pm){for(const s of [-1,1])band(o,(i,w)=>[[.10,.46],[.02,.52],[.02,.60],[.09,.65],[.02,.70],[.02,.78],[.10,.84]].map(([a,b])=>[s*(w+CU+a),b]),m,{has:i=>!o.fl[i].gap&&o.fl[i].rail,flip:s>0,len:1});chunks(new THREE.BoxGeometry(.12,1.5,.16).translate(0,.10,0),pm,post(o,.18,4),false);},
   tube(o,m,r=.32,y=.34,has){for(const s of [-1,1])band(o,(i,w)=>Array.from({length:9},(_,j)=>{const a=j/8*Math.PI*2-Math.PI/2;return [s*(w+CU+r+Math.cos(a)*r),y+Math.sin(a)*r];}),m,{has:has||(i=>!o.fl[i].gap&&o.fl[i].rail),flip:s<0,len:1,cast:1});},
   wood(o,m){const has=i=>!o.fl[i].gap&&o.fl[i].rail;for(const [y,r] of [[.42,.07],[.82,.08]])for(const s of [-1,1])band(o,(i,w)=>Array.from({length:6},(_,j)=>{const a=j/5*Math.PI*2;return [s*(w+CU+.16+Math.cos(a)*r),y+Math.sin(a)*r];}),m,{has,flip:s<0,len:1});inst(Cy(.10,.13,1.5,8).translate(0,.30,0),m,post(o,.16,4),true);},
 };
@@ -68,7 +78,7 @@ export function land(o,mat,size,cell,natural,opt={}){ const n=Math.round(size/ce
   o.dist=(x,z)=>{const X=Math.round((x+h)/cell),Z=Math.round((z+h)/cell);return X<0||Z<0||X>=n||Z>=n?99:Math.min(99,D[Z*n+X]);};
   const ps=new Float32Array(n*n*3),I=[];for(let z=0;z<n;z++)for(let x=0;x<n;x++){const q=z*n+x;ps.set([x*cell-h,F[q],z*cell-h],q*3);if(x<n-1&&z<n-1)I.push(q,q+n,q+1,q+1,q+n,q+n+1);}
   fixed(RAPIER.ColliderDesc.trimesh(ps,new Uint32Array(I)));const T2=4,s=Math.ceil((n-1)/T2);const full=new THREE.BufferGeometry();full.setAttribute('position',new THREE.BufferAttribute(ps,3));full.setIndex(I);full.computeVertexNormals();
-  for(let b=0;b<T2;b++)for(let a=0;a<T2;a++){const J=[];for(let z=b*s;z<Math.min(n-1,(b+1)*s);z++)for(let x=a*s;x<Math.min(n-1,(a+1)*s);x++){const q=z*n+x;J.push(q,q+n,q+1,q+1,q+n,q+n+1);}if(!J.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',full.attributes.position);g.setAttribute('normal',full.attributes.normal);g.setIndex(J);g.computeBoundingSphere=()=>{const B=new THREE.Box3(),v=V();for(const q of J)B.expandByPoint(v.fromArray(ps,q*3));g.boundingSphere=B.getBoundingSphere(new THREE.Sphere());};g.computeBoundingSphere();const m=new THREE.Mesh(g,mat);m.receiveShadow=true;add(m);}
+  for(let b=0;b<T2;b++)for(let a=0;a<T2;a++){const J=[];for(let z=b*s;z<Math.min(n-1,(b+1)*s);z++)for(let x=a*s;x<Math.min(n-1,(a+1)*s);x++){const q=z*n+x;J.push(q,q+n,q+1,q+1,q+n,q+n+1);}if(!J.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',full.attributes.position);g.setAttribute('normal',full.attributes.normal);g.setIndex(J);g.computeBoundingSphere=()=>{const B=new THREE.Box3(),v=V();for(const q of J)B.expandByPoint(v.fromArray(ps,q*3));g.boundingSphere=B.getBoundingSphere(new THREE.Sphere());};g.computeBoundingSphere();const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.userData.flat=1;add(m);}
   return at; }
 
 // ---- colliders: the surface, and jumps standing on it
@@ -87,7 +97,7 @@ function boxes(o){ if(!o.boxes.length)return;const m=proc('qbox',`vec3 a=abs(n);
 function coins(o){ if(!o.coins.length)return;const g=kit([[Cy(.40,.40,.10,26),'#ffc21a',0,0,0,Math.PI/2],[T(.36,.055),'#ffe27a',0,0,0],[RB(.36,.08,.13,.02),'#fff0a8',0,.13,0],[RB(.09,.34,.13,.02),'#fff0a8',0,-.02,0]],MAT.satin).geometry;spinners(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.22,metalness:.55,emissive:'#a86a00',emissiveIntensity:.35}),o.coins,1,1); }
 
 export const trackDef=id=>TRACKS.find(t=>t.id===id)||TRACKS[0];
-export async function buildTrack(id){ const def=trackDef(id),o=K=makeLine(def);o.obst=[];o.haz=[];o.fl.dirt=def.dirt;const place=(s,lat,h)=>{const i=(s/o.st|0)%o.n;return {s,lat,p:o.pt(s,lat,h),up:o.up[i],off:0};};
+export async function buildTrack(id){ freeTextures('r'+id);const def=trackDef(id),o=K=makeLine(def);o.obst=[];o.haz=[];o.fl.dirt=def.dirt;const place=(s,lat,h)=>{const i=(s/o.st|0)%o.n;return {s,lat,p:o.pt(s,lat,h),up:o.up[i],off:0};};
   o.boost=(def.boost||[]).map(([q,l=0,w=3.4,n=6])=>({s:o.at(q),lat:l*(o.w[(o.at(q)/o.st|0)%o.n]-w/2-.5),w,l:n}));o.boxes=(def.boxes||[]).flatMap(q=>{const s=o.at(q),w=o.w[(s/o.st|0)%o.n],n=w>6.2?5:4;return Array.from({length:n},(_,i)=>place(s,(i-(n-1)/2)*(w*2-3)/n,1.05));});
   o.coins=(def.coins||[]).flatMap(([q,l0=0,l1=l0,n=7])=>{const s=o.at(q);return Array.from({length:n},(_,i)=>{const S2=s+i*3.6,w=o.w[(S2/o.st|0)%o.n]-1.2;return place(S2,lerp(l0,l1,i/(n-1))*w,.75);});});
   await THEMES[def.id](o);surface(o);for(const [q,l,w,h,len,a,b] of def.jumps||[]){const s=o.at(q),W=o.w[(s/o.st|0)%o.n];jump(o,s,l*(W-w/2),w||W*2,h,len,jumpMat(a,b));}

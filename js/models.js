@@ -8,10 +8,11 @@ import { proc, Q } from './gfx.js';
 import { V, fbm, rnd, smooth, clamp, unpack } from './util.js';
 import { WEAPONS, HEADS, HEADT } from './data.js';
 import { headUrl, real } from './faces.js';
+import { loadPeople, hasBody, bodyParts, beastParts, bodyJoints } from './people.js';
 
 // ---- packed scanned props
 let man,bin; const cache={}; const TL=new THREE.TextureLoader();
-export async function loadModels(){ [man,bin]=await Promise.all([fetch('assets/models.json').then(r=>r.json()),unpack('assets/mesh.json')]); if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname))await loadMine(); }
+export async function loadModels(){ [man,bin]=await Promise.all([fetch('assets/models.json').then(r=>r.json()),unpack('assets/mesh.json'),loadPeople(),fetch('assets/m/ram.json').then(r=>r.json()).then(d=>{ramD=d;})]); if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname))await loadMine(); }
 // my-models/list.json {"baseball_bat":"sword.glb"}: your own .glb instead of a built-in thing, fitted to its size and place (only when the game runs from a folder)
 const mine={};
 async function loadMine(){ let list; try{ const r=await fetch('my-models/list.json'); if(!r.ok)return; list=await r.json(); }catch(e){ console.error('my-models/list.json: ошибка в записи',e); return; }
@@ -21,11 +22,13 @@ async function loadMine(){ let list; try{ const r=await fetch('my-models/list.js
   for(const id in mine)cache['m'+id]=mine[id]; }
 let wait=0; THREE.DefaultLoadingManager.itemStart=(f=>u=>{wait++;f(u);})(THREE.DefaultLoadingManager.itemStart);THREE.DefaultLoadingManager.itemEnd=(f=>u=>{wait--;f(u);})(THREE.DefaultLoadingManager.itemEnd);
 export const texturesReady=async(ms=9000)=>{const t=performance.now();while(wait>0&&performance.now()-t<ms)await new Promise(r=>setTimeout(r,40));};
-// weak graphics: relief and roughness maps at half size, which frees about 80 MB of video memory
-const half=url=>{ const t=new THREE.Texture(); t.flipY=false; wait++; new THREE.ImageLoader().load(url,async i=>{ try{ t.image=await createImageBitmap(i,{resizeWidth:i.width>>1,resizeHeight:i.height>>1,resizeQuality:'high',imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}); }catch{ t.flipY=true; t.image=i; } t.needsUpdate=true; wait--; },undefined,()=>wait--); return t; };
-export const tex=(url,srgb,rep=true)=>{ const t=cache[url]??=(()=>{const x=Q.level==='low'&&/^assets\/t\/.*_[na]\.webp$/.test(url)?half(url):TL.load(url);if(srgb)x.colorSpace=THREE.SRGBColorSpace;if(rep)x.wrapS=x.wrapT=THREE.RepeatWrapping;x.anisotropy=Q.level==='low'?2:8;return x;})(); return t; };
+// low and medium graphics: relief and roughness maps at half size, which frees about 80 MB of video memory
+export const half=url=>{ const t=new THREE.Texture(); t.flipY=false; wait++; new THREE.ImageLoader().load(url,async i=>{ try{ t.image=await createImageBitmap(i,{resizeWidth:i.width>>1,resizeHeight:i.height>>1,resizeQuality:'high',imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}); }catch{ t.flipY=true; t.image=i; } t.needsUpdate=true; wait--; },undefined,()=>wait--); return t; };
+export const tex=(url,srgb,rep=true)=>{ const t=cache[url]??=(()=>{const x=(Q.level==='low'||Q.level==='medium')&&/^assets\/(t\/.*_[na]|m\/.*)\.webp$/.test(url)?half(url):TL.load(url);if(srgb)x.colorSpace=THREE.SRGBColorSpace;if(rep)x.wrapS=x.wrapT=THREE.RepeatWrapping;x.anisotropy=Q.level==='low'?2:8;return x;})(); return t; };
+// another map: the pictures of the last one leave the video memory (they come back by themselves when needed)
+let lastMap;export function freeTextures(id){ if(id===lastMap)return;lastMap=id;for(const k in cache)if(k.startsWith('assets/')&&cache[k].isTexture)cache[k].dispose(); }
 export function scanned(id){ const g=new THREE.Group(); const c=cache['m'+id]??=(()=>{ const m=man[id]; const mats=m.mats.map(t=>new THREE.MeshStandardMaterial({map:t.d?tex('assets/m/'+t.d,true):null,normalMap:t.n?tex('assets/m/'+t.n):null,roughnessMap:t.a?tex('assets/m/'+t.a):null,metalnessMap:t.a?tex('assets/m/'+t.a):null,metalness:t.a?1:0,roughness:1,alphaTest:t.alpha?.45:0,side:t.alpha?THREE.DoubleSide:THREE.FrontSide}));
-    return m.parts.map(p=>{ const b=new THREE.BufferGeometry(); b.setAttribute('position',new THREE.BufferAttribute(new Float32Array(bin,p.p,p.v*3),3)); b.setAttribute('normal',new THREE.BufferAttribute(new Int8Array(bin,p.n,p.v*4),4,true)); b.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(bin,p.u,p.v*2),2)); b.setIndex(new THREE.BufferAttribute(p.big?new Uint32Array(bin,p.x,p.i):new Uint16Array(bin,p.x,p.i),1)); return [b,mats[p.m]]; }); })();
+    return m.parts.map(p=>{ const b=new THREE.BufferGeometry(); b.setAttribute('position',new THREE.BufferAttribute(new Float32Array(bin,p.p,p.v*3),3)); b.setAttribute('normal',new THREE.BufferAttribute(new Int8Array(bin,p.n,p.v*4),4,true)); const uv=new Float32Array(bin,p.u,p.v*2).slice();for(let i=1;i<uv.length;i+=2)uv[i]=1-uv[i];b.setAttribute('uv',new THREE.BufferAttribute(uv,2)); b.setIndex(new THREE.BufferAttribute(p.big?new Uint32Array(bin,p.x,p.i):new Uint16Array(bin,p.x,p.i),1)); return [b,mats[p.m]]; }); })();
   for(const [b,m] of c){ const x=new THREE.Mesh(b,m); x.castShadow=x.receiveShadow=true; g.add(x); } return g; }
 export const bounds=o=>new THREE.Box3().setFromObject(o);
 
@@ -178,7 +181,33 @@ const ears=()=>{ const m=kit([-1,1].flatMap(s=>[[S(.05,16,12),'#fff',s*.262,.90,
 
 // ---- build a body. Returns the rig: named bones, materials, accessories.
 export const PROF={species,hairMesh,HAIR,chins:()=>chins(),setHd:h=>{hd=h;}};
-export function buildBody(def,variant=0){ let furM=null;
+// a head with a neck, nothing else: it stands on a real body
+const HK=.455, NECK={mog:[.140,.128],fat:[.182,.170],bear:[.154,.142],lean:[.120,.112]};
+const headGeo=b=>geo['only'+b]??=(()=>{const n=NECK[b]||[.126,.118],parts=[{t:'cap',a:[0,.36,-.03],b:[0,.72,-.03],ra:n[0],rb:n[1],k:.05,bones:[2]},...skull(),...(b==='fat'?[E3([0,.715,-.120],[.170,.050,.110],.03,2),...two(s=>[E3([s*.125,.765,.035],[.092,.075,.110],.06,2)])]:[])],g=polygonize(field(parts),[-.36,.30,-.36],[.36,1.28,.36],.022);const n0=g.attributes.position.count,h=new Float32Array(n0*2);for(let i=0;i<n0;i++){h[i*2]=.2;h[i*2+1]=-.2;}g.setAttribute('hd',new THREE.BufferAttribute(h,2));return g;})();
+// where a thing drawn for the old small body sits on the real one: [width, height, depth, lift]
+const FIT={king:[1.02,1.05,.92,0]},FIT0=[.74,1.12,.68,0];
+const BODYOF={leather:v=>'gop'+(v%3+1),zombie:v=>'zom'+(v%3+1),bandit:()=>'ban'};
+function buildMan(def,variant){ const own=!BODYOF[def.suit],id=own?def.id:BODYOF[def.suit](variant),J=bodyJoints(id),root=new THREE.Group(),rig=new THREE.Group();root.add(rig);
+  const bones=Array.from({length:13},()=>new THREE.Bone()),set=(i,x,y,z)=>{bones[i].position.set(x,y,z);rig.add(bones[i]);};set(0,0,J.hip,0);set(1,0,J.chest,0);set(2,0,J.head,J.hz);
+  for(const [s,a,l,f] of [[-1,3,7,11],[1,5,9,12]]){set(a,s*J.arm[0][0],J.arm[0][1],J.arm[0][2]);set(a+1,s*J.arm[1][0],J.arm[1][1],J.arm[1][2]);set(l,s*J.leg[0][0],J.leg[0][1],J.leg[0][2]);set(l+1,s*J.leg[1][0],J.leg[1][1],J.leg[1][2]);set(f,s*J.leg[2][0],J.leg[2][1],J.leg[2][2]);}
+  if(own)hd=headOf(def);root.updateMatrixWorld(true);const sk=new THREE.Skeleton(bones),mats=[],ms=bodyParts(id,own?hd.uSkin:null);for(const m of ms){rig.add(m);m.updateMatrixWorld(true);m.bind(sk);mats.push(m.material);}
+  const hold=(b,o,g)=>{if(!o)return;g.add(o);o.traverse(m=>{if(m.isMesh){m.frustumCulled=false;if(m.material.userData?.u)mats.push(m.material);}});};
+  const ex=own?EXTRA[def.id]?.():null;
+  if(own){ const H=new THREE.Group();H.scale.setScalar(HK);H.position.set(0,-.62*HK+.022,.004-J.hz);bones[2].add(H);
+    const hm=new THREE.Mesh(headGeo(def.build||'human'),proc('s_head','col=uSkin;rough=.5;'+HEAD,{vdecl:HEADV,vert:HEADVERT,fdecl:HEADF},{...hd,uBald:{value:(def.faceKey?'':def.head||def.id)==='boldi'?1:0}}));hm.castShadow=hm.receiveShadow=true;hold(2,hm,H);
+    const W=new THREE.Group();W.scale.set(HW,1,HD);H.add(W);const put=o=>{hold(2,o,W);o?.traverse(m=>{if(m.isMesh)m.castShadow=true;});};
+    const hats=new THREE.Group();W.add(hats);ex?.h?.forEach(o=>{put(o);hats.add(o);});J.hats=hats;if(ex?.hair)put(hairMesh(HAIR[ex.hair](),null,.022,ex.hair));if(!ex?.noEars)put(ears());if(def.build==='fat'){const c=chins();hold(2,c,H);}
+    const F=FIT[def.id]||FIT0,B=new THREE.Group();B.scale.set(F[0],F[1],F[2]);B.position.set(0,J.arm[0][1]-J.chest-.585*F[1]+F[3],J.arm[0][2]);bones[1].add(B);ex?.b?.forEach(o=>{if(def.build!=='fat'||o.geometry!==geo.chins)hold(1,o,B);}); }
+  ms[0].userData.J=J;return {root,rig,bones,mesh:ms[0],mats,J,cape:ex?.cape,tails:ex?.tails,species:'human'}; }
+// dinosaurs (extra bones: 13, 14 feet, 15 lower jaw) and the robot
+function buildBeast(def,variant){ const v=variant%3,dino=def.species==='dino',id=dino?(v===1?'dinoB':'dinoA'):'robo',J=bodyJoints(id),root=new THREE.Group(),rig=new THREE.Group();root.add(rig);
+  const bones=Array.from({length:16},()=>new THREE.Bone()),set=(i,p,s=1)=>{bones[i].position.set(p[0]*s,p[1],p[2]);rig.add(bones[i]);};
+  if(dino){set(0,J.pel);set(1,J.C);set(2,J.neck);set(11,J.t1);set(12,J.t2);set(15,J.jaw);set(13,J.an,-1);set(14,J.an);}else{set(0,[0,J.hip,0]);set(1,[0,J.chest,0]);set(2,[0,J.head,J.hz]);set(11,J.leg[2],-1);set(12,J.leg[2]);for(const i of [13,14,15])set(i,[0,0,0]);}
+  for(const [s,a,l] of [[-1,3,7],[1,5,9]]){set(a,J.arm[0],s);set(a+1,J.arm[1],s);set(l,J.leg[0],s);set(l+1,J.leg[1],s);}
+  root.updateMatrixWorld(true);const sk=new THREE.Skeleton(bones),mats=[],ms=beastParts(id,dino&&v===2?'dinoC':null,dino?null:['#ffffff','#b9d2ff','#ffd0b4'][v],dino?0:.85);for(const m of ms){rig.add(m);m.updateMatrixWorld(true);m.bind(sk);mats.push(m.material);}
+  if(!dino){const c=['#ff3a2a','#2ff3ff','#ffb02a'][v],e=new THREE.Mesh(geo.eyes??=mergeGeometries([-1,1].map(s=>new THREE.BoxGeometry(.030,.016,.012).translate(s*.030,1.232-J.head,.100-J.hz))),new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(3),toneMapped:false}));bones[2].add(e);}
+  ms[0].userData.J=J;return {root,rig,bones,mesh:ms[0],mats,J,species:def.species}; }
+export function buildBody(def,variant=0){ let furM=null; if((def.species==='dino'||def.species==='robot')&&hasBody('robo'))return buildBeast(def,variant); if((def.species||'human')==='human'&&(BODYOF[def.suit]||hasBody(def.id)))return buildMan(def,variant);
   const n=def.species||'human',{g,J}=species(n==='human'?def.build||n:n),root=new THREE.Group(),rig=new THREE.Group(); root.add(rig);
   const bones=Array.from({length:13},()=>new THREE.Bone()),set=(i,p)=>{bones[i].position.set(...p);rig.add(bones[i]);};
   set(0,[0,.42,0]);set(1,[0,J.chest,0]);set(2,[0,J.head,J.hz||0]); [[-1,3],[1,5]].forEach(([s,b])=>{set(b,[s*J.arm[0][0],J.arm[0][1],J.arm[0][2]]);set(b+1,[s*J.arm[1][0],J.arm[1][1],J.arm[1][2]]);}); [[-1,7],[1,9]].forEach(([s,b])=>{set(b,[s*J.leg[0][0],J.leg[0][1],J.leg[0][2]]);set(b+1,[s*J.leg[1][0],J.leg[1][1],J.leg[1][2]]);}); set(11,J.tail?J.tail[0]:[0,0,0]);set(12,J.tail?J.tail[1]:[0,0,0]);
@@ -196,20 +225,16 @@ export function buildBody(def,variant=0){ let furM=null;
   mesh.userData.J=J; return {root,rig,bones,mesh,mats,J,cape:ex?.cape,tails:ex?.tails,species:n};
 }
 
-// ---- the ram: curly fleece over a smooth body, ribbed spiral horns
-let ramT; export function buildRam(){ ramT??=makeRam(); const root=ramT.clone(); return {root,head:root.children[1],legs:root.children.slice(2,6)}; }
-function makeRam(){
-  const G=new THREE.Group(),b=proc('wool',SUITS.wool),h=proc('hide',SUITS.hide),hn=proc('horn',SUITS.horn);
-  const mk=(parts,mn,mx,c,m)=>{const x=new THREE.Mesh(polygonize(field(parts),mn,mx,c),m);x.castShadow=x.receiveShadow=true;return x;};
-  const wool=field([{t:'ell',c:[0,.62,-.04],r:[.30,.275,.44],k:.05},{t:'ell',c:[0,.80,.25],r:[.185,.20,.18],k:.12},{t:'ell',c:[0,.70,-.44],r:[.10,.12,.10],k:.08}]);
-  const w=new THREE.Mesh(geo.wool??=polygonize((x,y,z)=>wool(x,y,z)-.030*Math.abs(fbm(x*7,y*7,z*7,2))*2.2,[-.45,.2,-.65],[.45,1.15,.6],.030),b); w.castShadow=w.receiveShadow=true; G.add(w);
-  const head=new THREE.Group(); head.position.set(0,.88,.40); const hd=mk([{t:'ell',c:[0,.90,.44],r:[.125,.145,.15],k:.05},{t:'cap',a:[0,.87,.50],b:[0,.755,.68],ra:.105,rb:.075,k:.05},...[-1,1].map(s=>cap2(s*.10,.93,.40,s*.25,.86,.38,.045,.018,.03))],[-.3,.6,.2],[.3,1.1,.8],.02,h);
-  const horns=[-1,1].map(s=>{ const pts=[]; for(let i=0;i<=26;i++){const t=i/26,a=1.25+t*5.9,r=.155-.045*t;pts.push(V(s*(.085+.215*t),.915+Math.sin(a)*r,.40+Math.cos(a)*r));} const g=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),64,.052,12),p=g.attributes.position,c=V(),cv=new THREE.CatmullRomCurve3(pts); for(let i=0;i<=64;i++){cv.getPointAt(i/64,c);const k=(1-.86*i/64);for(let j=0;j<=12;j++){const q=i*13+j;p.setXYZ(q,c.x+(p.getX(q)-c.x)*k,c.y+(p.getY(q)-c.y)*k,c.z+(p.getZ(q)-c.z)*k);}} g.computeVertexNormals(); const m=new THREE.Mesh(g,hn); m.castShadow=true; return m; });
-  const eyes=kit([-1,1].flatMap(s=>[[S(.026,14,10),'#d9a23a',s*.098,.915,.53],[RB(.012,.012,.034,.004),'#060403',s*.120,.915,.538]]).concat([[S(.02,10,8),'#1a0e0c',-.028,.755,.745],[S(.02,10,8),'#1a0e0c',.028,.755,.745]]),MAT.satin);
-  const hw=new THREE.Group(); hw.position.set(0,-.88,-.40); hw.add(hd,...horns,eyes); head.add(hw); G.add(head);
-  const legs=[[-.15,.26],[.15,.26],[-.15,-.30],[.15,-.30]].map(([x,z])=>{ const L=new THREE.Group(); L.position.set(x,.46,z); const m=mk([{t:'cap',a:[0,.40,0],b:[0,.03,0],ra:.048,rb:.030,k:.02},{t:'ell',c:[0,.03,.015],r:[.045,.035,.055],k:.01}],[-.1,-.02,-.1],[.1,.5,.12],.018,h); m.position.y=-.44; L.add(m); G.add(L); return L; });
-  return G;
-}
+// ---- the ram: a scanned sheep (Microsoft Rocketbox, MIT) on eleven bones, with ribbed horns of our own
+let ramD,ramG; const RAMP=[-1,0,1,0,3,0,5,0,7,0,9];
+export function buildRam(){ const G=ramG??=makeRam(),J=ramD.j,B=J.map(()=>new THREE.Bone()),root=new THREE.Group();
+  J.forEach((j,i)=>{const p=RAMP[i];if(p<0)B[i].position.fromArray(j);else{B[i].position.set(j[0]-J[p][0],j[1]-J[p][1],j[2]-J[p][2]);B[p].add(B[i]);}});root.add(B[0]);
+  const m=new THREE.SkinnedMesh(G.g,G.m);m.castShadow=m.receiveShadow=true;m.frustumCulled=false;root.add(m);root.updateMatrixWorld(true);m.bind(new THREE.Skeleton(B));for(const h of G.h){const x=new THREE.Mesh(h,G.hn);x.castShadow=true;B[2].add(x);}
+  return {root,body:B[0],neck:B[1],head:B[2],legs:[B[3],B[5],B[7],B[9]],low:[B[4],B[6],B[8],B[10]],dispose(){root.removeFromParent();m.skeleton.dispose();}}; }
+function makeRam(){ const g=new THREE.BufferGeometry(),D=ramD,f=(a,n)=>new THREE.BufferAttribute(new Float32Array(a),n);g.setAttribute('position',f(D.p,3));g.setAttribute('normal',f(D.n,3));g.setAttribute('uv',f(D.u,2));g.setAttribute('skinIndex',new THREE.BufferAttribute(new Uint8Array(D.s),4));g.setAttribute('skinWeight',f(D.w,4));g.setIndex(D.i);
+  const map=TL.load('assets/m/ram_d.webp'),normalMap=TL.load('assets/m/ram_n.webp');map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;const m=new THREE.MeshStandardMaterial({map,normalMap,roughness:.93});m.normalScale.setScalar(1.3);
+  const h=[-1,1].map(s=>{const pts=[];for(let i=0;i<=26;i++){const t=i/26,a=1.45+t*5.7,r=.135-.035*t;pts.push(V(s*(.045+.175*t),.075+Math.sin(a)*r,-.045+Math.cos(a)*r));}const cv=new THREE.CatmullRomCurve3(pts),q=new THREE.TubeGeometry(cv,72,.043,12),p=q.attributes.position,c=V();for(let i=0;i<=72;i++){cv.getPointAt(i/72,c);const k=(1-.84*i/72)*(1+.07*Math.sin(i*1.9));for(let j=0;j<=12;j++){const n=i*13+j;p.setXYZ(n,c.x+(p.getX(n)-c.x)*k,c.y+(p.getY(n)-c.y)*k,c.z+(p.getZ(n)-c.z)*k);}}q.computeVertexNormals();return q;});
+  return {g,m,h,hn:proc('horn',SUITS.horn)}; }
 
 // ---- held weapons: the grip is at the origin and the business end points along +Y
 const gunMat=()=>MAT.dark;

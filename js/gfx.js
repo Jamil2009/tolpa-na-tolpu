@@ -24,7 +24,10 @@ return vec3(0.);
   if(a>0&&b>a){ const head='vec2 t=1./shadowMapSize,uv=shadowCoord.xy,f=fract(uv*shadowMapSize+.5);uv-=f*t;float z=shadowCoord.z;';
     const r3=y=>`dot(step(vec3(z),vec3(${[-1,0,1].map(x=>q(x,y))})),vec3(1.-f.x,1.,f.x))`,r4=y=>`dot(step(vec4(z),${row(y)}),vec4(1.-f.x,1.,1.,f.x))`;
     C.shadowmap_pars_fragment=s.slice(0,a)+`#if defined( SHADOWMAP_TYPE_PCF )\nvec2 t=1./shadowMapSize,uv=shadowCoord.xy*shadowMapSize,f=fract(uv);uv=(floor(uv)+.5)*t;float z=shadowCoord.z;shadow=(${r3(-1)}*(1.-f.y)+${r3(0)}+${r3(1)}*f.y)*.25;\n#elif defined( SHADOWMAP_TYPE_PCF_SOFT )\n${head}shadow=(${r4(-1)}*(1.-f.y)+${r4(0)}+${r4(1)}+${r4(2)}*f.y)/9.;\n`+s.slice(b); } }
-export const time={value:0}; export const sunDir=V(.5,.7,.4).normalize();
+export const time={value:0}; export const wx={rain:0};
+// what every road surface shares: the mirror picture, wetness, the headlights of the player
+export const road=(()=>{const t=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1);t.needsUpdate=true;return {none:t,uMir:{value:t},uMm:{value:new THREE.Matrix4()},uMk:{value:0},uRain:{value:0},uHp:{value:new THREE.Vector3()},uHd:{value:new THREE.Vector3(0,0,1)},uHk:{value:0}};})();
+ export const sunDir=V(.5,.7,.4).normalize();
 export const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',stencil:false});
 renderer.toneMapping=THREE.NoToneMapping; renderer.info.autoReset=false; renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 export const scene=new THREE.Scene(); export const camera=new THREE.PerspectiveCamera(58,1,.08,420);
@@ -47,7 +50,7 @@ function build(){ post?.dispose(); post=createPost(renderer,scene,camera,Q); }
 export function resize(){ W=innerWidth;H=innerHeight; const pr=Math.min(Q.pr,Math.max(devicePixelRatio||1,Q.pr<1?Q.pr:1))*Q.scale; renderer.setPixelRatio(pr); renderer.setSize(W,H); post?.size(W*pr,H*pr); camera.aspect=W/H; camera.updateProjectionMatrix(); }
 addEventListener('resize',resize);
 export function render(){ renderer.info.reset(); post.render(renderer.toneMappingExposure); }
-export const look=o=>{ const f=post.fin; f.bloom.value=o.bloom??.45; post.bloomTh=o.threshold??1.15; f.sat.value=o.sat??1.12; f.tint.value.set(...(o.tint??[1,1,1])); const sk=o.scatK??0; f.sc.value.set(...(o.scat??[0,0,0])).multiplyScalar(sk); post.sun=sunDir; lookNow=o; }; let lookNow={};
+export const look=o=>{ const f=post.fin; f.bloom.value=o.bloom??.45; post.bloomTh=o.threshold??1.15; f.sat.value=o.sat??1.12; f.tint.value.set(...(o.tint??[1,1,1])); f.lift.value.set(...(o.lift??[-.004,0,.010])); f.gain.value.set(...(o.gain??[1.03,1.005,.965])); const sk=o.scatK??0; f.sc.value.set(...(o.scat??[0,0,0])).multiplyScalar(sk); post.sun=sunDir; lookNow=o; }; let lookNow={};
 
 // keeps the frame rate playable: first lowers the resolution, then (in auto) the quality level
 let acc=0,n=0,slow=0; export const fps={v:60};
@@ -68,6 +71,7 @@ export async function setSky(k,o){
   const h=new Uint16Array(256*128*4),sh=Array.from({length:9},()=>[0,0,0]),hf=THREE.DataUtils.toHalfFloat; for(let y=0;y<128;y++){ const th=(.5-(y+.5)/128)*Math.PI,Y=Math.sin(th),c=Math.cos(th),w=c*(Math.PI/128)*(2*Math.PI/256); for(let x=0;x<256;x++){ const i=(y*256+x)*4,q=((127-y)*256+x)*4,a=((x+.5)/256-.5)*Math.PI*2,X=Math.cos(a)*c,Z=Math.sin(a)*c,B=[.282095,.488603*Y,.488603*Z,.488603*X,1.092548*X*Y,1.092548*Y*Z,.315392*(3*Z*Z-1),1.092548*X*Z,.546274*(X*X-Y*Y)]; for(let k=0;k<3;k++){ const v=f[i+k]; h[q+k]=hf(v); for(let n=0;n<9;n++)sh[n][k]+=v*B[n]*w; } h[q+3]=hf(1); } }
   probe.sh.coefficients.forEach((v,n)=>v.set(...sh[n])); probe.intensity=o.envI??1;
   const d=new THREE.DataTexture(h,256,128,THREE.RGBAFormat,THREE.HalfFloatType); d.mapping=THREE.CubeUVReflectionMapping; d.wrapS=THREE.RepeatWrapping; d.magFilter=THREE.LinearFilter; d.minFilter=THREE.LinearMipmapLinearFilter; d.generateMipmaps=true; d.needsUpdate=true; env?.dispose(); env=d; scene.environment=d; scene.environmentIntensity=o.envI??1;
+  if(wx.rain){ /* clouds instead of the sun */ const i=tex.image,c=document.createElement('canvas');c.width=Math.min(2048,i.width);c.height=c.width*i.height/i.width;const x=c.getContext('2d');x.filter='grayscale(.72) contrast(.72) blur(5px)';x.drawImage(i,0,0,c.width,c.height);tex.image=c; o={...o,sunI:o.sunI*.34,sun:'#cfdcf0',bg:(o.bg??1.1)*.52,envI:(o.envI??1)*.74,near:o.near*.5,far:o.far*.62,fog:'#'+new THREE.Color(o.fog).lerp(new THREE.Color('#5d6b7c'),.62).getHexString(),sat:(o.sat??1.12)*.90,scatK:(o.scatK??0)*.4,tint:[.95,1,1.07],shadowI:.55,bloom:(o.bloom??.45)*1.35,lift:[-.004,.004,.022],gain:[1.02,1,.97]}; scene.environmentIntensity=o.envI;probe.intensity=o.envI; }
   bg?.dispose(); tex.mapping=THREE.EquirectangularReflectionMapping; tex.colorSpace=THREE.SRGBColorSpace; bg=tex; scene.background=tex; scene.backgroundIntensity=o.bg??1.1;
   const ph=((bi%256+.5)/256-.5)*Math.PI*2, el=Math.max(o.minSun??.62,Math.PI/2-((bi/256|0)+.5)/128*Math.PI); sunDir.set(Math.cos(ph)*Math.cos(el),Math.sin(el),Math.sin(ph)*Math.cos(el));
   sun.color.set(o.sun); sun.intensity=o.sunI; hemi.color.set(o.sky??'#fff'); hemi.groundColor.set(o.gnd??'#432'); hemi.intensity=o.hemi??0; scene.fog=new THREE.Fog(o.fog,o.near,o.far); renderer.toneMappingExposure=o.exp??1; look(o);
@@ -97,21 +101,22 @@ vec3 bumpN(vec3 N,vec3 P,float h){vec3 a=dFdx(P),b=dFdy(P);vec3 r1=cross(b,N),r2
 // A standard PBR material whose colour, roughness, metalness, relief and glow come from GLSL `body`.
 // In `body`: p,n = rest position and normal; write col, rough, metal, bump (metres), glow
 export function proc(key,body,params={},uniforms={}){
-  const m=new THREE.MeshStandardMaterial((({world,vert,vdecl,fdecl,...r})=>({roughness:.7,...r}))(params)); const u={uT:time,uFlash:{value:0},uGhost:{value:0},uTint:{value:new THREE.Color(0)},uTintA:{value:0},...uniforms}; m.userData.u=u;
-  const decl=Object.entries(u).map(([k,v])=>`uniform ${v.value.isTexture?'sampler2D':v.value.isColor?'vec3':v.value.isVector4?'vec4':'float'} ${k};`).join('\n');
+  const m=new THREE.MeshStandardMaterial((({world,vert,vdecl,fdecl,tail,nmask,...r})=>({roughness:.7,...r}))(params)); const u={uT:time,uFlash:{value:0},uGhost:{value:0},uTint:{value:new THREE.Color(0)},uTintA:{value:0},...uniforms}; m.userData.u=u;
+  const decl=Object.entries(u).map(([k,v])=>`uniform ${v.value.isTexture?'sampler2D':v.value.isMatrix4?'mat4':v.value.isColor||v.value.isVector3?'vec3':v.value.isVector4?'vec4':'float'} ${k};`).join('\n');
   m.onBeforeCompile=s=>{ Object.assign(s.uniforms,u,{N3});
     s.vertexShader='varying vec3 vR;varying vec3 vRN;\n'+(params.vdecl?params.vdecl+'\n':'')+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>\n${params.world?'mat4 wm=modelMatrix;\n#ifdef USE_INSTANCING\nwm=modelMatrix*instanceMatrix;\n#endif\nvR=(wm*vec4(position,1.)).xyz;vRN=mat3(wm)*normal;':'vR=position;vRN=normal;'}${params.vert||''}`);
     s.fragmentShader='varying vec3 vR;varying vec3 vRN;\n'+(params.fdecl?params.fdecl+'\n':'')+decl+NOISE+s.fragmentShader
       .replace('#include <map_fragment>',`#include <map_fragment>\nvec3 col=diffuseColor.rgb,glow=vec3(0.),p=vR,n=normalize(vRN+1e-5),nw=vec3(0.);float rough=roughness,metal=metalness,bump=0.;{${body}}\ncol=mix(col,uTint,uTintA);diffuseColor.rgb=col;`)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=rough;').replace('#include <metalnessmap_fragment>','float metalnessFactor=metal;')
       .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nif(dot(nw,nw)>0.)normal=normalize((viewMatrix*vec4(nw,0.)).xyz)*faceDirection;normal=bumpN(normal,-vViewPosition,bump);')
+      .replace('#include <normal_fragment_maps>',params.nmask?'{vec3 mN=vec3(texture2D(normalMap,vNormalMapUv).xy*2.-1.,0.);mN.z=sqrt(max(0.,1.-dot(mN.xy,mN.xy)));normal=normalize(tbn*mN);}':'#include <normal_fragment_maps>')
       .replace('#include <opaque_fragment>','outgoingLight=min(max(outgoingLight,vec3(0.)),vec3(40.));\n#include <opaque_fragment>')
-      .replace('#include <emissivemap_fragment>',`totalEmissiveRadiance+=glow+vec3(1.,.93,.85)*uFlash*.30;\nfloat fr=pow(clamp(1.-abs(dot(normal,normalize(vViewPosition))),0.,1.),2.2);diffuseColor.rgb=clamp(diffuseColor.rgb,0.,4.);if(uGhost>.01){totalEmissiveRadiance+=vec3(.2,.7,1.)*(fr*2.4+.15)*uGhost;if(h31(vec3(gl_FragCoord.xy,3.))>mix(1.05,.12+fr*.9,uGhost))discard;}`); };
+      .replace('#include <emissivemap_fragment>',`totalEmissiveRadiance+=glow+vec3(1.,.93,.85)*uFlash*.30;\nfloat fr=pow(clamp(1.-abs(dot(normal,normalize(vViewPosition))),0.,1.),2.2);diffuseColor.rgb=clamp(diffuseColor.rgb,0.,4.);if(uGhost>.01){totalEmissiveRadiance+=vec3(.2,.7,1.)*(fr*2.4+.15)*uGhost;if(h31(vec3(gl_FragCoord.xy,3.))>mix(1.05,.12+fr*.9,uGhost))discard;}${params.tail||''}`); };
   m.customProgramCacheKey=()=>'proc_'+key+(m.transparent?'t':''); return m;
 }
 
 // Compile every shader in the background, for the same target the game draws to
-export async function warm(obj=scene){ renderer.setRenderTarget(post.main); const j=renderer.compileAsync(obj,camera,scene); renderer.setRenderTarget(null); post.warm(); await Promise.race([j,new Promise(r=>setTimeout(r,12000))]); }
+export async function warm(obj=scene){ renderer.setRenderTarget(post.main); const S=renderer.compile(obj,camera,scene),j=new Promise(ok=>{const q=()=>{for(const m of S){const p=renderer.properties.get(m).currentProgram;if(!p||!p.program||p.isReady())S.delete(m);}S.size?setTimeout(q,12):ok();};setTimeout(q,12);}); renderer.setRenderTarget(null); post.warm(); await Promise.race([j,new Promise(r=>setTimeout(r,12000))]); }
 // the same without waiting: the driver works while we build the rest
 export function prepare(obj=scene){ const rt=renderer.getRenderTarget(); renderer.setRenderTarget(post.main); renderer.compile(obj,camera,scene); renderer.setRenderTarget(rt); }
 renderer.debug.checkShaderErrors=/localhost/.test(location.host)&&location.search.includes('gl');

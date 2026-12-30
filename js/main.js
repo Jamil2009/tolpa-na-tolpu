@@ -16,7 +16,7 @@ import { openFaces } from './faces.js';
     document.getElementById('view').append(renderer.domElement);
     renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();$('load').hidden=false;$('load').classList.remove('off');$('loadT').textContent='Видеокарта устала. Обнови страницу.';});
     await progress(.08,'Собираем толпу…');
-    const fonts=Promise.race([document.fonts.load('900 60px Rubik','ТОЛПА').catch(()=>0),new Promise(r=>setTimeout(r,2500))]);
+    const fonts=Promise.race([Promise.all(['900 60px Rubik','900 60px "Sofia Sans Extra Condensed"','600 16px "Sofia Sans"'].map(f=>document.fonts.load(f,'ТОЛПА').catch(()=>0))),new Promise(r=>setTimeout(r,2500))]);
     await Promise.all([openFaces(),initPhys(),loadModels(),fonts]); resetWorld(); apply(); initFx(); initInput(renderer.domElement); initUi();
     if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&location.search.includes('dev'))Object.assign(window,{G:{get post(){return post;},renderer,camera,scene,time,P,view(...v){setPaused(true);camera.fov=v[6]||58;camera.updateProjectionMatrix();camera.position.set(v[0],v[1],v[2]);camera.lookAt(v[3],v[4],v[5]);},setPaused,M,W,I,N,Q,cam,showHero,tickFrame,startMatch,fight,progress,mind,step:tickFrame,info:()=>({calls:renderer.info.render.calls,tri:renderer.info.render.triangles,prog:renderer.info.programs.length,f:W.fighters.length})}});
     await openMenu(); requestAnimationFrame(frame); window.READY=1;

@@ -6,7 +6,7 @@ import { W, foes, mates, slowmo, hitstop, UP } from './world.js';
 import { Fighter, dropItem, removeItem, dropFood } from './fighter.js';
 import { FIGHTERS, ENEMIES, MODES, WEAPONS, ABILITIES } from './data.js';
 import { V, rnd, pick, clamp, lerp, damp, angDiff, smooth } from './util.js';
-import { I, poll, took, reset as resetInput } from './input.js';
+import { I, poll, took, steering, reset as resetInput } from './input.js';
 import { emit, FX, wave, say, puddle, Ribbon, shake, screen, updateFx, clearFx, primeLights } from './fx.js';
 import { play, listen, music } from './audio.js';
 import { mind, think } from './ai.js';
@@ -14,6 +14,7 @@ import { useAbility, endGhost, updateActs, clearActs, updateTracers, hideTracers
 import { loadMap, tickMap, unloadMap, refillBarrels } from './maps.js';
 import { at } from './build.js';
 import { tex, enemyFace, buildBody, buildWeapon, buildFood, texturesReady } from './models.js';
+import { mirror, mirrored, wxOff } from './wx.js';
 import { hazards, tickHaz, resetHaz, shatter } from './hazards.js';
 import { N, startNet, endNet, mapReady, welcome, announce, redo, propGone, netFrame } from './net.js';
 import { PERKS, applyLevel, gain, store, save } from './perks.js';
@@ -33,7 +34,7 @@ export const foeDef=(k,v)=>{const [c1,c2]=LOOKS[k][v%3];return {...ENEMIES[k],id
 // ---- building a match
 export function planRounds(size){ const [a,b]=size; if(b===Infinity)return null; if(b<=3)return [b,b,b]; if(b===7)return [3,4]; if(b===14)return [4,5,5]; return [6,7,8,9]; }
 const list=n=>{const k=M.mode.enemy,o=[];for(let i=0;i<n;i++)o.push({k,v:Math.random()*3|0});return o;};
-export function clearWorld(){ trash(scene);M.race?.dispose();M.race=null;clearActs();resetHaz();hideTracers();clearFx();for(const f of [...W.fighters])f.dispose();W.fighters.length=0;for(const p of P.props)p.mesh.removeFromParent();P.props.length=0;W.items.length=0;unloadMap();resetWorld();W.pl=null;W.t=0;W.freeze=W.slow=0;W.fixedTicks=[];W.stats={ko:0,combo:0,best:0,comboT:0,dmg:0,falls:0};W.playing=false;sweep(); }
+export function clearWorld(){ M.drop?.();wxOff();trash(scene);M.race?.dispose();M.race=null;clearActs();resetHaz();hideTracers();clearFx();for(const f of [...W.fighters])f.dispose();W.fighters.length=0;for(const p of P.props)p.mesh.removeFromParent();P.props.length=0;W.items.length=0;unloadMap();resetWorld();W.pl=null;W.t=0;W.freeze=W.slow=0;W.fixedTicks=[];W.stats={ko:0,combo:0,best:0,comboT:0,dmg:0,falls:0};W.playing=false;sweep(); }
 export async function startMatch(heroId,modeId,size,prog=()=>{},opt={}){
   M.state='loading';clearWorld();endNet();M.net=N.on&&N.host;M.seats=null;M.pvp=!!(M.net&&opt.pvp);M.mode=MODES.find(m=>m.id===modeId);M.size=size;M.level=W.level=opt.level||1;M.hero=heroId;M.round=0;M.rounds=M.pvp?[Math.max(size[0],Math.ceil((N.peers.size+1)/2))]:planRounds(size);M.queue=[];M.perks=[];M.ko=0;M.lost=0;M.t=0;M.endT=0;M.perkN={};
   if(M.net){startNet();W.pvp=M.pvp;M.seats=[{me:1,id:N.me,hero:heroId,team:0,t:0},...[...N.peers.values()].map((p,i)=>({p,id:p.id,hero:p.hero,team:M.pvp?(i+1)%2:0,t:0}))];N.st='load';for(const p of N.peers.values()){p.ready=false;p.live=0;}N.go={map:modeId,size:[size[0],size[1]===Infinity?0:size[1]],level:M.level,pvp:M.pvp,tm:Object.fromEntries(M.seats.map(s=>[s.id,s.team]))};N.round=null;announce('go',N.go);}
@@ -118,7 +119,7 @@ function finish(win){ if(M.state==='end')return;M.state='end';if(M.net&&!W.clien
 // ---- the player
 function control(dt){ const f=W.pl; const s=.0024*M.sens;cam.yaw-=I.dx*s;cam.pitch=clamp(cam.pitch+I.dy*s*.8,-.42,1.05);I.dx=I.dy=0;
   // on a phone the camera slowly turns after the stick by itself, so one thumb is enough to run around
-  if(I.touch&&store.set?.turn!==false&&I.y>-.35&&performance.now()-(I.lookT||0)>450)cam.yaw-=I.x*Math.abs(I.x)*dt*1.5;if(I.zoom){cam.want=clamp(cam.want+I.zoom*.5,3.2,8.5);I.zoom=0;}
+  if(steering()&&store.set?.turn!==false&&I.y>-.35&&performance.now()-(I.lookT||0)>450)cam.yaw-=I.x*Math.abs(I.x)*dt*1.5;if(I.zoom){cam.want=clamp(cam.want+I.zoom*.5,3.2,8.5);I.zoom=0;}
   const sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw);W.look.set(sy,0,cy);W.lookY=-Math.sin(cam.pitch-.20);if(!f?.alive)return;f.move.set(sy*I.y-cy*I.x,0,cy*I.y+sy*I.x);f.sprint=I.sprint&&I.y>-.3;
   if(took('jump'))f.jump(); if(took('ability')){if(!useAbility(f)&&f.abCd>0)M.ui.notReady?.();} if(took('grab')&&f.ghost<=0)f.grab(); if(took('drop')){if(f.held)f.throwHeld();else if(f.wid&&f.can){const id=f.wid,d=W.look,p=f.cp.clone().addScaledVector(d,.6).setY(f.cp.y+.3);f.aimThrow();const q=f.fwd();f.setWeapon(null);dropItem(id,p,V(q.x*17,3.2,q.z*17),{by:f,hot:1.3,dmg:WEAPONS[id].gun?14:WEAPONS[id].dmg*1.1});f.atkThrow=.28;play('whoosh',f.cp,.8);}}
   if(took('reload'))f.reload(); if(f.ghost>0){I.hit.light=I.hit.heavy=I.hit.heavy_up=I.hit.kick=false;f.charge=-1;return;}
@@ -179,11 +180,12 @@ export function tickFrame(raw,vis=true){ let dt=raw; if(paused&&!M.net){render()
   if(M.race){M.race.frame(raw,vis);return;}
   poll(raw);if(M.state==='play'||M.state==='perk'&&M.net)control(raw);else{I.dx=I.dy=0;if(W.pl)W.pl.move.set(0,0,0);}
   if(W.slow>0){W.slow-=raw;dt*=W.slowK;} if(M.state==='perk'&&!M.net)dt*=.12; if(W.freeze>0){W.freeze-=raw;dt=0;}
-  time.value+=dt;acc=Math.min(acc+dt,H*4);let n=0;while(acc>=H&&n<4){step(H);acc-=H;n++;} rules(dt);tickMap(dt);draw(acc/H,Math.max(dt,1e-4));updateFx(Math.max(dt,raw*.3));updateTracers(raw);listen(camera.position);M.ui.frame?.(raw);if(vis){governor(raw);render();} }
+  time.value+=dt;acc=Math.min(acc+dt,H*4);let n=0;while(acc>=H&&n<4){step(H);acc-=H;n++;} rules(dt);tickMap(dt);draw(acc/H,Math.max(dt,1e-4));updateFx(Math.max(dt,raw*.3));updateTracers(raw);listen(camera.position);M.ui.frame?.(raw);if(vis){if(M.state==='menu')mirror(FLOOR,UP);governor(raw);render();} }
+const FLOOR=V(0,0,0);
 
 // ---- the podium: a tiny world where the chosen fighter shows what he can do
 export async function openStage(id){ M.state='loading';clearWorld();endNet();M.net=false;M.seats=null;if(N.on)N.st='lobby';music('menu');M.mode=null;M.map=null;cam.menu=true;cam.orbit=0;W.dust='#fff';
   await loadMap('stage');showHero(id,true);W.pl?.pp&&step(H);camera.position.set(0,1.25,4.3);draw(1,.016);primeLights();await warm();M.state='menu'; }
-export function showHero(id,first){ for(const f of [...W.fighters])f.remove(!first);clearActs();const f=new Fighter(heroDef(id),0,V(0,first?.1:2.2,0),{tag:false});f.yaw=0;f.isPlayer=false;f.move.set(0,0,0);applyLevel(f);W.pl=f;cam.mZoom=1;clearTimeout(demo.t);W.look.set(0,0,1);cam.mYaw=0;f.look=0;return f; }
+export function showHero(id,first){ for(const f of [...W.fighters])f.remove(!first);clearActs();const f=new Fighter(heroDef(id),0,V(0,first?.1:2.2,0),{tag:false});mirrored(f.root);f.yaw=0;f.isPlayer=false;f.move.set(0,0,0);applyLevel(f);W.pl=f;cam.mZoom=1;clearTimeout(demo.t);W.look.set(0,0,1);cam.mYaw=0;f.look=0;return f; }
 export function demo(){ const f=W.pl;if(!f?.can)return;cam.mZoom=1.62;for(const o of [...W.fighters])if(o!==f)o.remove(false);const n=f.def.ability;const spots=n==='flash'||n==='fartjump'?[[-1.5,.2],[1.5,.2],[0,-1.9]]:[[-1.9,.35],[1.9,.35]];const yaw=n==='flash'||n==='fartjump'?0:Math.PI/2;
   const S=n==='flash'||n==='fartjump'?spots:[[1.0,.15],[1.75,-.55]];if(n!=='flash'&&n!=='fartjump')f.b.setTranslation({x:-1.35,y:.62,z:0},true);S.forEach(([x,z],i)=>{const o=new Fighter(foeDef('gopnik',i),1,V(x,.05,z),{});o.yaw=Math.atan2(-x-1.5,-z);o.move.set(0,0,0);});f.yaw=yaw;W.look.set(Math.sin(yaw),0,Math.cos(yaw));f.abCd=0;setTimeout(()=>{if(W.pl!==f||M.state!=='menu')return;useAbility(f);if(n==='ghost'){f.move.set(1,0,0);setTimeout(()=>{f.move.set(0,0,0);f.ghost=.02;},900);}},n==='flash'?500:650);clearTimeout(demo.t);demo.t=setTimeout(()=>{cam.mZoom=1;if(M.state==='menu'&&W.pl===f){for(const o of [...W.fighters])if(o!==f)o.remove(true);if(!f.gone){f.b.setTranslation({x:0,y:1.6,z:0},true);f.b.setLinvel({x:0,y:0,z:0},true);f.yaw=0;f.abCd=0;f.down=0;f.stun=0;}}},3400); }
