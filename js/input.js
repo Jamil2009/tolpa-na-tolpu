@@ -13,7 +13,7 @@ const down=c=>{const a=MAP[c];keys.add(c);if(!a||MOVE.has(a))return;if(a==='mute
 const MOVE=new Set(['fwd','back','left','right','sprint']),on=a=>keys.has(bind[a])?1:0,arrow=c=>keys.has(c)&&!MAP[c]?1:0;
 const press=k=>{I.hit[k]=true;I.hold[k]=true;},rel=k=>{I.hold[k]=false;I.hit[k+'_up']=true;};
 export const reset=()=>{keys.clear();I.hit={};I.hold={};I.dx=I.dy=0;st.id=lk.id=null;st.x=st.y=0;};
-export function lock(){ if(I.touch)return; try{ const p=I.canvas.requestPointerLock?.(); p?.catch?.(no); }catch{no();} }
+export function lock(){ if(I.touch||I.race)return; try{ const p=I.canvas.requestPointerLock?.(); p?.catch?.(no); }catch{no();} }
 let fails=0,ft=0; const no=()=>{const t=performance.now();if(t-ft>400){ft=t;if(++fails>=4)I.nolock=true;}};
 export const unlock=()=>{ try{document.exitPointerLock?.();}catch{} };
 const st={id:null,x:0,y:0,ox:0,oy:0},lk={id:null}; let edge=0,mx=0;
@@ -42,6 +42,10 @@ export function poll(dt){
   I.dx+=(arrow('ArrowRight')-arrow('ArrowLeft')+edge*.8)*dt*900; I.dy+=(arrow('ArrowDown')-arrow('ArrowUp'))*dt*500;
   if(st.id!==null){x=st.x;y=st.y;I.sprint=Math.hypot(x,y)>.93;}
   let pads=[];try{pads=navigator.getGamepads?.()||[];}catch{} const p=[...pads].find(p=>p&&p.connected); if(p){ const dz=v=>Math.abs(v)<.16?0:v; const ax=dz(p.axes[0]||0),ay=dz(p.axes[1]||0); if(ax||ay){x=ax;y=-ay;} I.dx+=dz(p.axes[2]||0)*dt*1300;I.dy+=dz(p.axes[3]||0)*dt*800; for(const b in PB){const on=!!p.buttons[b]?.pressed;if(on&&!pb[b])press(PB[b]);if(!on&&pb[b])rel(PB[b]);pb[b]=on;} if(p.buttons[7]?.value>.3||p.buttons[10]?.pressed)I.sprint=true; const s=!!p.buttons[9]?.pressed;if(s&&!pb.s)I.cb.pause?.();pb.s=s; }
+  if(I.race){ // the arrows steer too, the triggers of a gamepad are the pedals
+    if(st.id!==null)I.sprint=false; x=clamp(x+arrow('ArrowRight')-arrow('ArrowLeft'),-1,1);y=clamp(y+arrow('ArrowUp')-arrow('ArrowDown'),-1,1);I.gas=I.brk=null;
+    if(p){const a=p.buttons[7]?.value||0,b=p.buttons[6]?.value||0;if(a>.05||b>.05){I.sprint=!!p.buttons[5]?.pressed;I.gas=a;I.brk=b;}else if(p.buttons[5]?.pressed)I.sprint=true;}
+    I.x=x;I.y=y;return; }
   const l=Math.hypot(x,y); if(l>1){x/=l;y/=l;} I.x=x;I.y=y;
 }
 export const took=k=>{const v=I.hit[k];I.hit[k]=false;return v;};

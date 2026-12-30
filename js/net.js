@@ -97,7 +97,7 @@ export function mapReady(){ P.nid=RT;kProps=new Set(P.props.map(o=>o.nid)); }
 const desc=f=>['F',f.id,f.def.species==='human'&&FIGHTERS.some(x=>x.id===f.def.id)&&!f.def.special?1:0,f.def.id,f.v0,f.team,f.name,(f.boss?1:0)|(f.tag?2:0)|(f.human?4:0),r2(f.size),Math.round(f.maxHp),f.net?f.net.peer:f.isPlayer?N.me:'',Math.max(0,WID.indexOf(f.wid)),r2(f.cp.x),r2(f.cp.y-.6*f.size),r2(f.cp.z),r2(f.yaw),r2(f.power),r2(f.speed),r2(f.cdK||1),r2(f.abK||1),f.def.head||''];
 const pdesc=o=>{const p=arr(o.cp);if(o.weapon)return ['P',o.nid,'w',p,o.weapon];if(o.food)return ['P',o.nid,'f',p];if(o.boom)return ['P',o.nid,'b',p,o.at];if(o.wood)return ['P',o.nid,'c',p,o.wood];return null;};
 export const redo=f=>known.delete(f.id);
-function diff(){ if(N.st!=='play'&&N.st!=='load')return;const ids=new Set();for(const f of W.fighters){if(f.gone)continue;ids.add(f.id);if(!known.has(f.id)){known.add(f.id);tell(...desc(f));}}for(const i of known)if(!ids.has(i)){known.delete(i);tell('X',i);}
+function diff(){ if(W.race)return;if(N.st!=='play'&&N.st!=='load')return;const ids=new Set();for(const f of W.fighters){if(f.gone)continue;ids.add(f.id);if(!known.has(f.id)){known.add(f.id);tell(...desc(f));}}for(const i of known)if(!ids.has(i)){known.delete(i);tell('X',i);}
   const ps=new Set();for(const o of P.props){ps.add(o.nid);if(!kProps.has(o.nid)){kProps.add(o.nid);const d=pdesc(o);if(d)tell(...d);}}for(const i of kProps)if(!ps.has(i)){kProps.delete(i);tell('R',i,gone[i]||0);delete gone[i];} }
 const gone={};export const propGone=o=>{if(o.rm)gone[o.nid]=o.rm;};
 // a newcomer in the middle of a match gets everything again
@@ -109,18 +109,18 @@ function pump(){ if(!T)return;const t=now();cap.t=0;try{N.host?hostSend(t):clien
   else{if(!N.hostId&&t-joining>18000){joining=1e15;N.cb.lost?.('Комната не найдена. Проверь код.');}if(N.hostId){N.lag=t-lastPkt;if(N.lag>25000&&N.st!=='load')N.cb.lost?.('Связь с хозяином пропала');}}
   if(W.net&&!N.loading)drain(); }
 function hostSend(t){ pktN++;const lobby=N.st==='lobby'||N.st==='end';if(lobby&&pktN%6)return;if(!lobby)diff();let min=seq;for(const p of N.peers.values())min=Math.min(min,p.ack);out=out.filter(e=>e[0]>min);
-  const o={k:'h',i:N.me,q:pktN,T:Math.round(t),st:N.st,z:document.hidden?1:0,L:[[N.me,N.nick,N.hero,1],...[...N.peers.values()].map(p=>[p.id,p.nick,p.hero,p.ready?1:0])],a:Object.fromEntries([...N.peers.values()].map(p=>[p.id,[p.last,p.from]]))};if(lobby||N.st==='load'){o.info=N.info;}if(N.st==='play'){o.t=r2(W.t);o.n=N.left;const F=W.fighters.filter(f=>!f.gone),n=F.length*21,m=[];
+  const o={k:'h',i:N.me,q:pktN,T:Math.round(t),st:N.st,z:document.hidden?1:0,L:[[N.me,N.nick,N.hero,1],...[...N.peers.values()].map(p=>[p.id,p.nick,p.hero,p.ready?1:0])],a:Object.fromEntries([...N.peers.values()].map(p=>[p.id,[p.last,p.from]]))};if(lobby||N.st==='load'){o.info=N.info;}if(N.st==='play'&&W.race){o.t=r2(W.t);o.rs=W.race.pack();}else if(N.st==='play'){o.t=r2(W.t);o.n=N.left;const F=W.fighters.filter(f=>!f.gone),n=F.length*21,m=[];
       if(P.props.length){const L=P.props.filter(q=>q.body);for(const q of L){const mv=!q.body.isSleeping();q.sn=mv?4:(q.sn||0)-1;}const mv=L.filter(q=>q.sn>0);for(let i=0;i<Math.min(30,mv.length);i++)m.push(mv[(rr+i)%mv.length]);rr+=30;const s=L[pktN%L.length];if(s&&!m.includes(s))m.push(s);}
       const D=new DataView(new ArrayBuffer(1+n+m.length*18));D.setUint8(0,F.length);let k=1;for(const f of F)k=putF(D,k,f);for(const q of m)k=putP(D,k,q);o.s=b64(new Uint8Array(D.buffer));}
   let left=T.max-size(o)-40;o.e=some(out,Math.max(300,left*.8));left-=size(o.e);const fx=[];for(let i=fxOut.length-1;i>=0;i--){const s=size(fxOut[i].e)+1;if(s>left)break;left-=s;fx.unshift(fxOut[i].e);fxOut[i].n++;}o.x=fx;fxOut=fxOut.filter(f=>f.n<3);T.send(o); }
-function clientSend(t){ pktN++;const lobby=N.st!=='play'&&N.st!=='load';if(lobby&&pktN%6&&!out.length)return;const o={k:'c',i:N.me,q:pktN,T:Math.round(t),n:N.nick,h:N.hero,u:N.ups,a:last,rd:N.ready?1:0};const f=W.pl;if(N.st==='play'&&f&&!f.gone&&!f.rem&&W.net){const D=new DataView(new ArrayBuffer(21));putF(D,0,f);o.s=b64(new Uint8Array(D.buffer));}
+function clientSend(t){ pktN++;const lobby=N.st!=='play'&&N.st!=='load';if(lobby&&pktN%6&&!out.length)return;const o={k:'c',i:N.me,q:pktN,T:Math.round(t),n:N.nick,h:N.hero,u:N.ups,a:last,rd:N.ready?1:0,c:N.car};if(W.race&&N.st==='play')o.rs=W.race.pack();const f=W.pl;if(N.st==='play'&&f&&!f.gone&&!f.rem&&W.net){const D=new DataView(new ArrayBuffer(21));putF(D,0,f);o.s=b64(new Uint8Array(D.buffer));}
   o.e=some(out,Math.min(2600,T.max-700));const fx=[];let left=900;for(let i=fxOut.length-1;i>=0;i--){const s=size(fxOut[i].e)+1;if(s>left)break;left-=s;fx.unshift(fxOut[i].e);fxOut[i].n++;}o.x=fx;fxOut=fxOut.filter(f=>f.n<3);T.send(o); }
 
 // ---- packets that came in
 function recv(o){ if(!o||typeof o!=='object'||typeof o.i!=='string'||o.i===N.me)return;const id=o.i.slice(0,12);
   if(N.host){if(o.k!=='c')return;if(o.bye){bye(id);return;}let p=N.peers.get(id);if(!p){if(N.peers.size>=7)return;p={id,peer:id,q:-1,last:0,from:seq,ack:seq,fx:0,clock:new Clock(),nick:txt(o.n)||'Друг',hero:'king',ready:false};N.peers.set(id,p);p.seen=now();p.hero=isHero(o.h)?o.h:'king';N.cb.joined?.(p);}
     if(!(o.q>p.q))return;p.q=o.q;p.seen=now();p.clock.add(num(o.T,0,1e12));const h=isHero(o.h)?o.h:p.hero,n=txt(o.n)||'Друг',rd=!!o.rd;if(h!==p.hero||n!==p.nick||rd!==p.ready){p.hero=h;p.nick=n;p.ready=rd;N.cb.lobby?.();}if(o.u&&typeof o.u==='object')p.ups={pow:num(o.u.pow,0,5),hp:num(o.u.hp,0,5),spd:num(o.u.spd,0,5),ab:num(o.u.ab,0,5)};
-    if(Number.isFinite(o.a))p.ack=Math.max(p.ack,Math.min(seq,o.a));if(typeof o.s==='string'&&o.s.length<40){const s=getF(un64(o.s),0,num(o.T,0,1e12)),f=byId(s.id);if(f&&f.net?.peer===id){f.nb.push(s);if(f.nb.length>14)f.nb.shift();p.live=1;}}
+    if(Array.isArray(o.c)&&String(o.c)!==String(p.car)){p.car=[String(o.c[0]).slice(0,16),String(o.c[1]).slice(0,9)];N.cb.lobby?.();}if(W.race&&typeof o.rs==='string'){W.race.unpack(o.rs,num(o.T,0,1e12),p);p.live=1;}if(Number.isFinite(o.a))p.ack=Math.max(p.ack,Math.min(seq,o.a));if(typeof o.s==='string'&&o.s.length<40){const s=getF(un64(o.s),0,num(o.T,0,1e12)),f=byId(s.id);if(f&&f.net?.peer===id){f.nb.push(s);if(f.nb.length>14)f.nb.shift();p.live=1;}}
     for(const e of Array.isArray(o.e)?o.e:[])if(e[0]>p.last){p.last=e[0];if(W.net&&N.st==='play')claim(p,e.slice(1));}
     for(const e of Array.isArray(o.x)?o.x:[])if(e[0]>p.fx){p.fx=e[0];const f=W.pl&&byId(+e[2]);if(W.net&&N.st==='play'&&f?.net?.peer===id){W.recSrc=f.id;if(e[1]==='b'||e[1]==='a')rec(e[1],...e.slice(3));playFx(e[1],e[2],e.slice(3));W.recSrc=0;}}return;}
   if(o.k!=='h'||N.hostId&&N.hostId!==id)return;if(o.bye){bye(id);return;}if(!N.hostId){N.hostId=id;N.clock=new Clock();}if(!(o.q>(N.q??-1)))return;N.q=o.q;N.hid=!!o.z;lastPkt=now();N.clock.add(num(o.T,0,1e12));const t=num(o.T,0,1e12);
@@ -128,7 +128,7 @@ function recv(o){ if(!o||typeof o!=='object'||typeof o.i!=='string'||o.i===N.me)
   const a=o.a?.[N.me];if(!a)return;if(last<0)last=num(a[1],0,1e9);out=out.filter(e=>e[0]>a[0]);for(const e of Array.isArray(o.e)?o.e:[])if(e[0]>last){last=e[0];const v=e.slice(1);if(v[0]==='go'){if(!v[1]?.to||v[1].to===N.me){pend=[];N.st='load';N.loading=true;N.ready=false;N.cb.go?.(v[1]);}}else pend.push(v);}
   if(st==='lobby'&&was&&was!=='lobby'&&was!=='end')N.cb.stop?.();
   if(!W.net||N.loading)return;N.left=num(o.n,0,999);if(Number.isFinite(o.t)){if(Math.abs(o.t-W.t)>.4)W.t=o.t;else W.t+=(o.t-W.t)*.05;}
-  if(typeof o.s==='string'){const D=un64(o.s),n=D.getUint8(0);let k=1;for(let i=0;i<n&&k+21<=D.byteLength;i++,k+=21){const s=getF(D,k,t),f=byId(s.id);if(!f)continue;if(f===W.pl&&!f.rem){own(f,s);continue;}f.nb.push(s);if(f.nb.length>14)f.nb.shift();}for(;k+18<=D.byteLength;k+=18)propIn(D,k);}
+  if(W.race&&typeof o.rs==='string'){W.race.unpack(o.rs,t);return;}if(typeof o.s==='string'){const D=un64(o.s),n=D.getUint8(0);let k=1;for(let i=0;i<n&&k+21<=D.byteLength;i++,k+=21){const s=getF(D,k,t),f=byId(s.id);if(!f)continue;if(f===W.pl&&!f.rem){own(f,s);continue;}f.nb.push(s);if(f.nb.length>14)f.nb.shift();}for(;k+18<=D.byteLength;k+=18)propIn(D,k);}
   for(const e of Array.isArray(o.x)?o.x:[])if(e[0]>fxSeen){fxSeen=e[0];if(W.pl&&+e[2]===W.pl.id)continue;fxQ.push([t,e]);} }
 // my own fighter: health and "somebody carries me" come from the host
 function own(f,s){ f.hp=s.hp;const hb=s.hb?byId(s.hb):null;if(hb!==f.heldBy&&(hb||f.heldBy)){f.heldBy=hb;f.c.setCollisionGroups(hb?GR.held:GR.fighter);if(hb){f.ctrl=0;f.down=Math.max(f.down,.4);f.atk=null;}}if(s.dead&&!f.dead){f.dead=true;f.deadT=0;f.down=1;f.atk=null;f.c.setFriction(.62);N.cb.died?.();}
@@ -149,12 +149,13 @@ function heard(e){ const [k,...a]=e;const f=k==='m'||k==='X'?byId(+a[0]):null;W.
   else if(k==='m'){if(f&&!f.rem){const x=a[2]||[];if(a[1]==='knock'){f.prot=0;f.knock(vec(x[0],3),num(x[1],0,40),num(x[2],-9,30),f.cp,num(x[3],0,9));}else if(a[1]==='push')f.push(num(x[0],-40,40),num(x[1],-40,40),num(x[2],-40,40));else if(a[1]==='launch')f.launch(num(x[0],-40,40),num(x[1],-40,40),num(x[2],-40,40),num(x[3],0,5));else if(a[1]==='mod')f.mod(mods(x[0]));else if(a[1]==='ouch')f.ouch(num(x[0],0,200));}}
   else if(k==='T')W.tileWarn?.(num(a[0],0,2000)|0);
   else if(k==='sy'){if(a[0]===N.me)for(const i of a[1]||[]){const o=P.props.find(q=>q.nid===i);if(o)N.cb.dropProp?.(o);}}
+  else if(k==='rc')N.cb.rc?.(a);
   else N.cb.event?.(k,a);
   }finally{W.sync=false;} }
 const mods=o=>{const r={};for(const k of ['stun','safe','slowT','ctrl','cd'])if(o&&k in o)r[k]=num(o[k],0,12);if(o&&'atk' in o)r.atk=0;return r;};
 
 // ---- host: what a friend's computer reports about his fighter
-function claim(p,e){ const [k,...a]=e,f=W.fighters.find(x=>x.net?.peer===p.id&&!x.gone);if(k==='pp'){N.cb.perk?.(p,String(a[0]));return;}if(!f)return;
+function claim(p,e){ const [k,...a]=e,f=W.fighters.find(x=>x.net?.peer===p.id&&!x.gone);if(k==='rc'){N.cb.rc?.(a,p);return;}if(k==='pp'){N.cb.perk?.(p,String(a[0]));return;}if(!f)return;
   if(k==='H'){const v=byId(+a[0]),o=a[1]||{};if(!v||o.me&&v!==f||!o.me&&(v.team===f.team||f.dead))return;const dir=vec(o.d,2);const h={dmg:num(o.g,0,160),dir,f:num(o.f,0,45),up:o.u===undefined?undefined:num(o.u,-5,30),kd:num(o.k,0,1),stun:num(o.s,0,8),slow:num(o.w,0,14),poise:o.q===undefined?undefined:num(o.q,0,5),down:o.o===undefined?undefined:num(o.o,0,6),friendly:o.x||o.me?1:undefined,self:o.me?1:undefined,p:o.p?vec(o.p,99):v.cp};v.hit(o.me?null:f,h);}
   else if(k==='m'){const v=byId(+a[0]),x=a[2]||[];if(!v||v===f||v.dead)return;if(a[1]==='knock')v.knock(vec(x[0],3),num(x[1],0,40),num(x[2],-9,30),v.cp,num(x[3],0,9));else if(a[1]==='push')v.push(num(x[0],-30,30),num(x[1],-30,30),num(x[2],-30,30));else if(a[1]==='mod')v.mod(mods(x[0]));}
   else if(f.dead)return;
