@@ -6,13 +6,12 @@ import { polygonize, skin, field } from './sdf.js';
 import { SUITS, HEAD, HEADV, HEADF, HEADN, HEADVERT, HAIRMESH, HAIRVERT } from './suits.js';
 import { proc, Q } from './gfx.js';
 import { V, fbm, rnd, smooth, clamp, unpack } from './util.js';
-import { WEAPONS, HEADS, HEADT } from './data.js';
-import { headUrl, real } from './faces.js';
-import { loadPeople, hasBody, bodyParts, beastParts, bodyJoints } from './people.js';
+import { WEAPONS, HEADS } from './data.js';
+import { loadPeople, headParts, headInfo, hasBody, bodyParts, beastParts, bodyJoints } from './people.js';
 
 // ---- packed scanned props
 let man,bin; const cache={}; const TL=new THREE.TextureLoader();
-export async function loadModels(){ [man,bin]=await Promise.all([fetch('assets/models.json').then(r=>r.json()),unpack('assets/mesh.json'),loadPeople(),fetch('assets/m/ram.json').then(r=>r.json()).then(d=>{ramD=d;})]); if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname))await loadMine(); }
+export async function loadModels(){ [man,bin]=await Promise.all([fetch('assets/models.json').then(r=>r.json()),unpack('assets/mesh.json'),loadPeople(),loadShapes(),fetch('assets/m/ram.json').then(r=>r.json()).then(d=>{ramD=d;})]); if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname))await loadMine(); }
 // my-models/list.json {"baseball_bat":"sword.glb"}: your own .glb instead of a built-in thing, fitted to its size and place (only when the game runs from a folder)
 const mine={};
 async function loadMine(){ let list; try{ const r=await fetch('my-models/list.json'); if(!r.ok)return; list=await r.json(); }catch(e){ console.error('my-models/list.json: ошибка в записи',e); return; }
@@ -23,8 +22,11 @@ async function loadMine(){ let list; try{ const r=await fetch('my-models/list.js
 let wait=0; THREE.DefaultLoadingManager.itemStart=(f=>u=>{wait++;f(u);})(THREE.DefaultLoadingManager.itemStart);THREE.DefaultLoadingManager.itemEnd=(f=>u=>{wait--;f(u);})(THREE.DefaultLoadingManager.itemEnd);
 export const texturesReady=async(ms=9000)=>{const t=performance.now();while(wait>0&&performance.now()-t<ms)await new Promise(r=>setTimeout(r,40));};
 // low and medium graphics: relief and roughness maps at half size, which frees about 80 MB of video memory
-export const half=url=>{ const t=new THREE.Texture(); t.flipY=false; wait++; new THREE.ImageLoader().load(url,async i=>{ try{ t.image=await createImageBitmap(i,{resizeWidth:i.width>>1,resizeHeight:i.height>>1,resizeQuality:'high',imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}); }catch{ t.flipY=true; t.image=i; } t.needsUpdate=true; wait--; },undefined,()=>wait--); return t; };
-export const tex=(url,srgb,rep=true)=>{ const t=cache[url]??=(()=>{const x=(Q.level==='low'||Q.level==='medium')&&/^assets\/(t\/.*_[na]|m\/.*)\.webp$/.test(url)?half(url):TL.load(url);if(srgb)x.colorSpace=THREE.SRGBColorSpace;if(rep)x.wrapS=x.wrapT=THREE.RepeatWrapping;x.anisotropy=Q.level==='low'?2:8;return x;})(); return t; };
+// pictures are unpacked aside, so that the game does not stop for them
+export const calm=url=>{ const t=new THREE.Texture(); wait++; new THREE.ImageLoader().load(url,async i=>{ try{await i.decode();}catch{} t.image=i; t.needsUpdate=true; wait--; },undefined,()=>wait--); return t; };
+export const half=url=>{ const t=new THREE.Texture(); t.flipY=false; wait++; (async()=>{ const o={imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}; try{ const r=await fetch(url); if(!r.ok)throw Error(r.status); const b=await r.blob(),i=await createImageBitmap(b,o),w=i.width>>1,h=i.height>>1; i.close(); t.image=await createImageBitmap(b,{...o,resizeWidth:w,resizeHeight:h,resizeQuality:'high'}); t.needsUpdate=true; }catch{ const c=calm(url); await texturesReady1(c); t.flipY=true; t.image=c.image; t.needsUpdate=!!c.image; } wait--; })(); return t; };
+const texturesReady1=async c=>{ for(let i=0;i<200&&!c.image;i++)await new Promise(r=>setTimeout(r,40)); };
+export const tex=(url,srgb,rep=true)=>{ const t=cache[url]??=(()=>{const x=(Q.level==='low'||Q.level==='medium')&&/^assets\/(t\/.*_[na]|m\/.*)\.webp$/.test(url)?half(url):calm(url);if(srgb)x.colorSpace=THREE.SRGBColorSpace;if(rep)x.wrapS=x.wrapT=THREE.RepeatWrapping;x.anisotropy=Q.level==='low'?2:8;return x;})(); return t; };
 // another map: the pictures of the last one leave the video memory (they come back by themselves when needed)
 let lastMap;export function freeTextures(id){ if(id===lastMap)return;lastMap=id;for(const k in cache)if(k.startsWith('assets/')&&cache[k].isTexture)cache[k].dispose(); }
 export function scanned(id){ const g=new THREE.Group(); const c=cache['m'+id]??=(()=>{ const m=man[id]; const mats=m.mats.map(t=>new THREE.MeshStandardMaterial({map:t.d?tex('assets/m/'+t.d,true):null,normalMap:t.n?tex('assets/m/'+t.n):null,roughnessMap:t.a?tex('assets/m/'+t.a):null,metalnessMap:t.a?tex('assets/m/'+t.a):null,metalness:t.a?1:0,roughness:1,alphaTest:t.alpha?.45:0,side:t.alpha?THREE.DoubleSide:THREE.FrontSide}));
@@ -72,7 +74,9 @@ const SPECIES={
       ...[-1,1].flatMap(s=>{const b=s<0?3:5,l=s<0?7:9;return [{t:'cap',a:[s*.20,.66,.22],b:[s*.27,.56,.34],ra:.065,rb:.045,k:.05,bones:[b]},{t:'cap',a:[s*.27,.56,.34],b:[s*.25,.47,.45],ra:.045,rb:.036,k:.02,bones:[b+1]},{t:'ell',c:[s*.25,.45,.48],r:[.045,.035,.055],k:.02,bones:[b+1]},
         {t:'ell',c:[s*.20,.37,.0],r:[.125,.185,.165],k:.06,bones:[l]},{t:'cap',a:[s*.21,.25,.06],b:[s*.21,.08,-.02],ra:.075,rb:.055,k:.03,bones:[l+1]},{t:'ell',c:[s*.215,.05,.09],r:[.095,.05,.16],k:.03,bones:[l+1]}];})] },
 };
-const geo={};
+export const geo={};
+// shapes that take long to work out are kept ready in a file (tools/shapes.js writes it)
+async function loadShapes(){ try{ const d=await (await fetch('assets/shapes.json')).json(),u=(s,T)=>{const a=atob(s),b=new Uint8Array(a.length);for(let i=0;i<a.length;i++)b[i]=a.charCodeAt(i);return new T(b.buffer);}; for(const k in d){const q=u(d[k].p,Int16Array),P=new Float32Array(q.length);for(let i=0;i<q.length;i++)P[i]=q[i]/25000;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(u(d[k].n,Int8Array),3,true));g.setIndex(new THREE.BufferAttribute(u(d[k].i,Uint16Array),1));geo[k]=g;} }catch(e){ console.warn('shapes',e); } }
 function species(n){ return geo[n+Q.level]??=(()=>{ const s=SPECIES[n],f=field(s.parts); const g=polygonize(f,[-.72,-.03,-1.1*(n==='dino')-.4*(n!=='dino')],[.72,1.45,.78*(n==='dino')+.4*(n!=='dino')],n==='robot'||n==='dino'?Q.cell:Math.min(s.fine?.030:.036,Q.cell)); skin(g,s.parts,n==='robot'?.006:.024);
   const hp=s.parts.filter(p=>p.h),isA=p=>p.bones[0]>2&&p.bones[0]<7,ap=s.parts.filter(isA);if(n!=='dino'){const a=hp.length&&field(hp),b=field(s.parts.filter(p=>!p.h)),c=field(ap),d=field(s.parts.filter(p=>!isA(p)&&!p.h)),P=g.attributes.position.array,h=new Float32Array(P.length/3*2);for(let i=0;i<h.length/2;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2];h[i*2]=!a||y<.5?-.2:y>.8?.2:clamp(b(x,y,z)-a(x,y,z),-.2,.2);h[i*2+1]=Math.abs(x)<.2||y>.75?-.2:clamp(d(x,y,z)-c(x,y,z),-.2,.2);}g.setAttribute('hd',new THREE.BufferAttribute(h,2));} g.computeBoundingSphere(); return {g,f,J:s.J}; })(); }
 
@@ -109,7 +113,7 @@ const HAIR={ // swept fringe covering the forehead
 const EXTRA={ // things worn on the head (h) and on the body (b)
   king:()=>({h:[kit([[Cy(.205,.19,.07,28,true),'#e9b23c',0,1.185,0],[T(.198,.014),'#ffd873',0,1.155,0,Math.PI/2],[T(.21,.012),'#ffd873',0,1.22,0,Math.PI/2],...Array.from({length:7},(_,i)=>{const a=i/7*6.283;return [Co(.042,.12,6),'#ffcb4d',Math.sin(a)*.205,1.27,Math.cos(a)*.205];}),...Array.from({length:7},(_,i)=>{const a=i/7*6.283;return [S(.018,10,8),'#fff0c0',Math.sin(a)*.205,1.335,Math.cos(a)*.205];})],MAT.metal),kit([...Array.from({length:7},(_,i)=>{const a=(i+.5)/7*6.283;return [S(.019,10,8),i%2?'#d0123b':'#1746d1',Math.sin(a)*.213,1.188,Math.cos(a)*.213];}),[S(.17,20,12),'#7a1020',0,1.175,0,0,0,0,1,.62,1]],MAT.satin)],hair:'messy',b:[mantle()],cape:{c:'#8c1226',c2:'#f4efe4'}}),
   riad:()=>({h:[eggCap(),kit([[T(.062,.018),'#2a2d2a',-.075,1.135,.215,-.55],[T(.062,.018),'#2a2d2a',.075,1.135,.215,-.55],[RB(.62,.035,.02,.01),'#2a2d2a',0,1.115,.0,0,0,0,.01]],MAT.satin),kit([[S(.055,16,10),'#8dff3a',-.075,1.135,.205,-.55,0,0,1,1,.45],[S(.055,16,10),'#8dff3a',.075,1.135,.205,-.55,0,0,1,1,.45]],new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.05,metalness:0,clearcoat:1,emissive:'#1c4a00'}))],b:[tank()],collar:['#e8c21c',.026]}),
-  voin:()=>({h:[kit([[new THREE.SphereGeometry(.312,28,14,0,6.283,0,1.25),'#8d969e',0,.965,-.02],[T(.300,.024),'#c2a25a',0,1.06,-.02,Math.PI/2-.06],[RB(.05,.05,.36,.02),'#c2a25a',0,1.265,.02,.05]],MAT.metal),kit([-1,1].flatMap(s=>hornSegs(s)),MAT.satin)],b:[shield(),chins()]}),
+  voin:()=>({h:[kit([[new THREE.SphereGeometry(.312,28,14,0,6.283,0,1.25),'#8d969e',0,.965,-.02],[T(.300,.024),'#c2a25a',0,1.06,-.02,Math.PI/2-.06],[RB(.05,.05,.36,.02),'#c2a25a',0,1.265,.02,.05]],MAT.metal),kit([-1,1].flatMap(s=>hornSegs(s)),MAT.satin)],b:[shield()]}),
   rayon:()=>({collar:['#1d2028',.036],h:[flatCap('#2b2c31')],b:[kit(Array.from({length:22},(_,i)=>{const a=-1.25+i/21*2.5;return [T(.017,.0062),'#ffc94a',Math.sin(a)*.165,.650-Math.max(0,Math.cos(a))*.105,Math.cos(a)*.165+.018,i%2?0:1.2,a,0];}),MAT.metal)]}),
   yanig:()=>({h:[kit([[T(.271,.012),'#ffffff',0,1.110,-.030,Math.PI/2-.08,0,0,1.02,1.04,1.5],[T(.274,.012),'#0b3fc4',0,1.086,-.029,Math.PI/2-.08,0,0,1.02,1.04,1.5],[T(.274,.012),'#e0141f',0,1.062,-.028,Math.PI/2-.08,0,0,1.02,1.04,1.5]],MAT.matte)],hair:'crop'}),
   anime:()=>({h:[kit([[T(.262,.027),'#d8263a',0,1.075,-.004,Math.PI/2-.06,0,0,1,1,1.35],[S(.04,14,10),'#d8263a',0,1.07,-.285]],MAT.matte),kit([[RB(.17,.055,.02,.008),'#dfe6ee',0,1.085,.258,-.35]],MAT.metal)],tails:{c:'#d8263a',y:1.07,w:.055,n:9,len:.85},hair:'curls',collar:['#141c40',.032],b:[katana()]}),
@@ -146,7 +150,7 @@ const TAG={ yanig:x=>{for(const [o,t] of [[0,'РОССИЯ'],[512,'ЙАНЫГ']]
   boldi:x=>{x.fillStyle='#15171c';x.textAlign='center';x.textBaseline='middle';x.font='900 118px Rubik,"Arial Black",sans-serif';x.fillText('БОЛДИ',256,404,400);x.font='900 110px Rubik,"Arial Black",sans-serif';x.fillText('БОЛДИ',256,512+405,360);} };
 const tagTex=id=>cache['tag'+id]??=(()=>{const c=document.createElement('canvas');c.width=512;c.height=1024;TAG[id](c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;})();
 // three more chins under the real one
-const chins=()=>{const m=new THREE.Mesh(geo.chins??=(()=>{const f=species('fat').f,rolls=[0,1,2].map(i=>{const y0=.660-.050*i,R=.128+.034*i,r=.046+.002*i;let z=.6;while(z>0&&f(0,y0,z)>.0005)z-=Math.max(.0005,f(0,y0,z)*.8);z-=.012-.004*i;const at=a=>[Math.sin(a)*R*1.12,y0+.062*(1-Math.cos(a))*(1+.25*i),z-R*.95*(1-Math.cos(a))],L=[];for(let j=0;j<16;j++){const a0=-1.28+j*.16,k=a=>r*(1-.38*Math.pow(Math.abs(a)/1.28,3));L.push({t:'cap',a:at(a0),b:at(a0+.16),ra:k(a0),rb:k(a0+.16)});}return polygonize(field(L),[-.32,.42,-.10],[.32,.80,.46],.020);});return mergeGeometries(rolls);})(),proc('chin','col=uSkin*(.95+.10*fbm(p*9.));col*=mix(vec3(.62,.50,.45),vec3(1.),smoothstep(-.95,.15,n.y));rough=.47;glow=col*.07;',{},{uSkin:hd.uSkin}));m.castShadow=m.receiveShadow=true;return m;};
+const chins=()=>{const m=new THREE.Mesh(geo.chins??=polygonize(field([{t:'ell',c:[0,-.026,-.002],r:[.078,.044,.080],k:.02},...[0,1,2].flatMap(i=>{const rx=.058+.013*i,rz=.079+.009*i,y=-.007-.0215*i,L=1.45,at=a=>[Math.sin(a)*rx,y+.018*(1-Math.cos(a)),-.004+Math.cos(a)*rz],r=a=>.0165*(1-.42*Math.abs(a)/L);return Array.from({length:10},(_,k)=>{const a=(k/5-1)*L,b=((k+1)/5-1)*L;return {t:'cap',a:at(a),b:at(b),ra:r(a),rb:r(b),k:k?.006:.007};});})]),[-.120,-.100,-.100],[.120,.032,.130],.0062),proc('chin','col=uSkin*vec3(.86,.83,.80)*(.93+.10*fbm(p*40.));col*=mix(vec3(.62,.48,.42),vec3(1.),smoothstep(-.95,.10,n.y));rough=.52;',{},{uSkin:hd.uSkin}));m.castShadow=m.receiveShadow=true;return m;};
 
 // ---- drawn faces for the enemies
 const skinTone=['#d9a57c','#c98f66','#e4b893'];
@@ -161,7 +165,7 @@ function drawFace(kind,v){ const c=document.createElement('canvas'); c.width=440
 export const enemyFace=(k,v)=>cache['f'+k+v%3]??=drawFace(k,v%3);
 
 // The head texture. Friends have a prepared one; any other picture (own photo, drawn enemy face) is set into a head-coloured frame here.
-const HW=.765,HD=.90; // things worn on the head are drawn for a wider head
+const HW=.765,HD=.90;
 const hex=c=>({value:new THREE.Color(c)});
 const headTex=t=>{t.colorSpace=THREE.NoColorSpace;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.anisotropy=Q.level==='low'?2:8;return t;};
 function paintHead(img,o={}){ const N=640,c=document.createElement('canvas');c.width=N;c.height=N*2;const x=c.getContext('2d',{willReadFrequently:true}),s=document.createElement('canvas');s.width=440;s.height=512;const y=s.getContext('2d',{willReadFrequently:true});y.drawImage(img,0,0,440,512);
@@ -171,21 +175,21 @@ function paintHead(img,o={}){ const N=640,c=document.createElement('canvas');c.w
   const v=x.createLinearGradient(0,0,0,N);v.addColorStop(0,hair);v.addColorStop(.17,hair);v.addColorStop(.27,o.flat?hair:skin);v.addColorStop(1,skin);x.fillStyle=v;x.fillRect(0,0,N,N);x.drawImage(s,115,121,410,484);
   y.globalCompositeOperation='source-in';y.fillStyle='rgb(255,0,128)';y.fillRect(0,0,440,512);x.fillStyle='rgb(0,0,128)';x.fillRect(0,N,N,N);x.drawImage(s,115,121+N,410,484);
   return {c,skin,hair}; }
-const headOf=def=>{ if(def.head)return cache['h'+def.head]??={uFace:{value:headTex(TL.load(headUrl(def.head)))},uSkin:hex((real()?HEADS:HEADT)[def.head][0]),uHair:hex((real()?HEADS:HEADT)[def.head][1])};
+const headOf=def=>{ const id=def.head||def.id;if(!def.faceKey&&HEADS[id])return cache['h'+id]??={uSkin:hex(HEADS[id][0]),uHair:hex(HEADS[id][1])};
   const key='h'+def.id+(def.faceKey||'').length+(def.faceKey||'').slice(-60)+def.v; if(cache[key])return cache[key]; const o={uFace:{value:null},uSkin:hex('#c98f66'),uHair:hex('#2a1c14')}; cache[key]=o;
-  const set=(im,q)=>{const r=paintHead(im,q),t=headTex(new THREE.CanvasTexture(r.c));const old=o.uFace.value;o.uFace.value=t;old?.dispose();o.uSkin.value.set(r.skin);o.uHair.value.set(r.hair);};
-  if(def.faceKey){const b=document.createElement('canvas');b.width=440;b.height=512;const q=b.getContext('2d');q.fillStyle='#c98f66';q.fillRect(0,0,440,512);set(b);const im=new Image();im.onload=()=>set(im);im.src=def.faceKey;}
-  else set(def.face.image,def.id==='bandit'?{skin:'#101114',hair:'#101114',r0:300,r1:301}:def.id==='zombie'?{skin:'#7d925e',hair:'#4a5638'}:{skin:skinTone[def.v%3],hair:['#17110d','#2b1a10','#3b2716'][def.v%3]});
+  const set=im=>{const r=paintHead(im),t=headTex(new THREE.CanvasTexture(r.c));const old=o.uFace.value;o.uFace.value=t;old?.dispose();o.uSkin.value.set(r.skin);o.uHair.value.set(r.hair);if(def.faceKey){const p=new THREE.CanvasTexture(im);p.colorSpace=THREE.SRGBColorSpace;o.uPic.value?.dispose();o.uPic.value=p;const h=new THREE.Color(HEADS[id]?.[0]||'#b0805f'),k=o.uSkin.value;o.uTone.value.setRGB(...['r','g','b'].map(q=>Math.min(1.8,Math.max(.5,k[q]/h[q]))));}};
+  if(def.faceKey){Object.assign(o,{uPic:{value:null},uTone:{value:new THREE.Color(1,1,1)}});const b=document.createElement('canvas');b.width=440;b.height=512;const q=b.getContext('2d');q.fillStyle='#c98f66';q.fillRect(0,0,440,512);set(b);const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=440;c.height=512;c.getContext('2d').drawImage(im,0,0,440,512);set(c);};im.src=def.faceKey;}
+  else set(def.face.image);
   return o; };
 const ears=()=>{ const m=kit([-1,1].flatMap(s=>[[S(.05,16,12),'#fff',s*.262,.90,-.02,0,s*.30,0,.42,1.18,.80],[T(.038,.013),'#fff',s*.278,.905,-.024,0,s*(Math.PI/2-.45),0,1,1.32,1],[S(.018,10,8),'#fff',s*.270,.850,-.010]]),proc('ear','col=uSkin*.93;rough=.56;glow=col*.09;',{},{uSkin:hd.uSkin})); m.receiveShadow=false; return m; };
 
 // ---- build a body. Returns the rig: named bones, materials, accessories.
 export const PROF={species,hairMesh,HAIR,chins:()=>chins(),setHd:h=>{hd=h;}};
-// a head with a neck, nothing else: it stands on a real body
-const HK=.455, NECK={mog:[.140,.128],fat:[.182,.170],bear:[.154,.142],lean:[.120,.112]};
-const headGeo=b=>geo['only'+b]??=(()=>{const n=NECK[b]||[.126,.118],parts=[{t:'cap',a:[0,.36,-.03],b:[0,.72,-.03],ra:n[0],rb:n[1],k:.05,bones:[2]},...skull(),...(b==='fat'?[E3([0,.715,-.120],[.170,.050,.110],.03,2),...two(s=>[E3([s*.125,.765,.035],[.092,.075,.110],.06,2)])]:[])],g=polygonize(field(parts),[-.36,.30,-.36],[.36,1.28,.36],.022);const n0=g.attributes.position.count,h=new Float32Array(n0*2);for(let i=0;i<n0;i++){h[i*2]=.2;h[i*2+1]=-.2;}g.setAttribute('hd',new THREE.BufferAttribute(h,2));return g;})();
+const HK=.455;
+// things worn on the head: height, the old level of their rim, where the rim goes above the eyes, room to the sides
+const HATS={king:[.34,1.155,.052,1.06],voin:[.36,1.063,.034,1.10]},HATS0=[.36,1.09,.047,1.0];Object.assign(HATS,{riad:[.38,1.09,.047,1.07],anime:[.36,1.09,.047,.95],yanig:[.36,1.09,.047,.97]});
 // where a thing drawn for the old small body sits on the real one: [width, height, depth, lift]
-const FIT={king:[1.02,1.05,.92,0]},FIT0=[.74,1.12,.68,0];
+const FIT={king:[.70,.86,.70,.012],riad:[.74,1.12,.68,0,.052],anime:[.74,1.12,.68,0,.050]},FIT0=[.74,1.12,.68,0,0];
 const BODYOF={leather:v=>'gop'+(v%3+1),zombie:v=>'zom'+(v%3+1),bandit:()=>'ban'};
 function buildMan(def,variant){ const own=!BODYOF[def.suit],id=own?def.id:BODYOF[def.suit](variant),J=bodyJoints(id),root=new THREE.Group(),rig=new THREE.Group();root.add(rig);
   const bones=Array.from({length:13},()=>new THREE.Bone()),set=(i,x,y,z)=>{bones[i].position.set(x,y,z);rig.add(bones[i]);};set(0,0,J.hip,0);set(1,0,J.chest,0);set(2,0,J.head,J.hz);
@@ -193,11 +197,10 @@ function buildMan(def,variant){ const own=!BODYOF[def.suit],id=own?def.id:BODYOF
   if(own)hd=headOf(def);root.updateMatrixWorld(true);const sk=new THREE.Skeleton(bones),mats=[],ms=bodyParts(id,own?hd.uSkin:null);for(const m of ms){rig.add(m);m.updateMatrixWorld(true);m.bind(sk);mats.push(m.material);}
   const hold=(b,o,g)=>{if(!o)return;g.add(o);o.traverse(m=>{if(m.isMesh){m.frustumCulled=false;if(m.material.userData?.u)mats.push(m.material);}});};
   const ex=own?EXTRA[def.id]?.():null;
-  if(own){ const H=new THREE.Group();H.scale.setScalar(HK);H.position.set(0,-.62*HK+.022,.004-J.hz);bones[2].add(H);
-    const hm=new THREE.Mesh(headGeo(def.build||'human'),proc('s_head','col=uSkin;rough=.5;'+HEAD,{vdecl:HEADV,vert:HEADVERT,fdecl:HEADF},{...hd,uBald:{value:(def.faceKey?'':def.head||def.id)==='boldi'?1:0}}));hm.castShadow=hm.receiveShadow=true;hold(2,hm,H);
-    const W=new THREE.Group();W.scale.set(HW,1,HD);H.add(W);const put=o=>{hold(2,o,W);o?.traverse(m=>{if(m.isMesh)m.castShadow=true;});};
-    const hats=new THREE.Group();W.add(hats);ex?.h?.forEach(o=>{put(o);hats.add(o);});J.hats=hats;if(ex?.hair)put(hairMesh(HAIR[ex.hair](),null,.022,ex.hair));if(!ex?.noEars)put(ears());if(def.build==='fat'){const c=chins();hold(2,c,H);}
-    const F=FIT[def.id]||FIT0,B=new THREE.Group();B.scale.set(F[0],F[1],F[2]);B.position.set(0,J.arm[0][1]-J.chest-.585*F[1]+F[3],J.arm[0][2]);bones[1].add(B);ex?.b?.forEach(o=>{if(def.build!=='fat'||o.geometry!==geo.chins)hold(1,o,B);}); }
+  if(own){ const h=headInfo(def.head||def.id);for(const m of headParts(def.head||def.id,def.faceKey?hd:null,hd.uSkin)){rig.add(m);m.updateMatrixWorld(true);m.bind(sk);mats.push(m.material);}
+    const [sy,rim,at,wide]=HATS[def.id]||HATS0,W=new THREE.Group(),hats=new THREE.Group();W.scale.set((h.a+.003)/.285*wide,sy,((h.z1-h.z0)/2+.003)/.29*wide);W.position.set(0,h.ey+at-rim*sy-J.head,(h.z0+h.z1)/2-J.hz+.03*W.scale.z);bones[2].add(W);W.add(hats);ex?.h?.forEach(o=>{hold(2,o,hats);o.traverse(m=>{if(m.isMesh)m.castShadow=true;});});J.hats=hats;J.back=h.z0;
+    if(def.build==='fat'){const c=chins();c.position.set(0,h.chin-J.head,-J.hz);hold(2,c,bones[2]);}
+    const F=FIT[def.id]||FIT0,B=new THREE.Group();B.scale.set(F[0],F[1],F[2]);B.position.set(0,J.arm[0][1]-J.chest-.585*F[1]+F[3],J.arm[0][2]+(F[4]||0));bones[1].add(B);ex?.b?.forEach(o=>hold(1,o,B)); }
   ms[0].userData.J=J;return {root,rig,bones,mesh:ms[0],mats,J,cape:ex?.cape,tails:ex?.tails,species:'human'}; }
 // dinosaurs (extra bones: 13, 14 feet, 15 lower jaw) and the robot
 function buildBeast(def,variant){ const v=variant%3,dino=def.species==='dino',id=dino?(v===1?'dinoB':'dinoA'):'robo',J=bodyJoints(id),root=new THREE.Group(),rig=new THREE.Group();root.add(rig);

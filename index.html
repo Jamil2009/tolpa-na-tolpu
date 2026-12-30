@@ -4,19 +4,18 @@
 <meta charset="utf-8">
 <title>Толпа на Толпу</title>
 <meta name="faces" content="locked">
-<meta name="description" content="3D-драки и гонки в браузере: восемь бойцов, 14 настоящих машин, шесть карт, шесть трасс и игра с друзьями онлайн. С компьютера и с телефона, без регистрации.">
+<meta name="description" content="3D-драки и гонки в браузере: восемь бойцов, 14 настоящих машин, шесть карт, шесть режимов драки, восемь трасс и игра с друзьями онлайн. С компьютера и с телефона, без регистрации.">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#57b0ff">
 <meta property="og:title" content="Толпа на Толпу">
-<meta property="og:description" content="3D-драки и гонки в браузере: восемь бойцов, 14 настоящих машин, шесть карт, шесть трасс и игра с друзьями онлайн. С компьютера и с телефона, без регистрации.">
+<meta property="og:description" content="3D-драки и гонки в браузере: восемь бойцов, 14 настоящих машин, шесть карт, шесть режимов драки, восемь трасс и игра с друзьями онлайн. С компьютера и с телефона, без регистрации.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jamil2009.github.io/tolpa-na-tolpu/">
 <meta property="og:image" content="https://jamil2009.github.io/tolpa-na-tolpu/assets/maps/cover.jpg">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@700;900&family=Sofia+Sans:wght@500;600;700;800&family=Sofia+Sans+Extra+Condensed:wght@800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/game.css"><link rel="stylesheet" href="css/race.css"><link rel="stylesheet" href="css/theme.css"><link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/game.css"><link rel="stylesheet" href="css/race.css"><link rel="stylesheet" href="css/theme.css"><link rel="icon" href="data:,"><link rel="manifest" href="app.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Толпа на Толпу"><meta name="theme-color" content="#0d0f13">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","rapier":"https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.19.3/rapier.mjs"}}</script>
 </head>
 <body>
@@ -41,12 +40,13 @@
 <section id="menu" hidden>
   <header><h1>Толпа <em>на</em> Толпу</h1><nav><button data-tab="hero" class="on">Боец</button><button data-tab="fight">Драка</button><button data-tab="race">Гонки</button><button data-tab="net">С друзьями</button></nav><button id="btnFull" class="round" hidden></button><button id="btnSet" class="round" aria-label="Настройки"></button></header>
   <div class="tab" id="tabHero"><div id="roster" role="listbox" aria-label="Бойцы"></div><article id="card"></article></div>
-  <div class="tab" id="tabFight" hidden><div id="maps" role="listbox" aria-label="Карты"></div><div class="lvs"><div id="levels" role="listbox" aria-label="Уровень сложности"></div><p id="lvNote"></p></div><div class="row"><div id="sizes" role="listbox" aria-label="Размер драки"></div><button id="go" class="cta">В бой!</button></div></div>
+  <div class="tab" id="tabFight" hidden><div id="maps" role="listbox" aria-label="Карты"></div><div class="lvs"><div id="levels" role="listbox" aria-label="Уровень сложности"></div><p id="lvNote"></p></div><div class="lvs"><div id="rules" role="listbox" aria-label="Режим драки"></div><p id="ruleNote"></p></div><div class="row"><div id="sizes" role="listbox" aria-label="Размер драки"></div><button id="go" class="cta">В бой!</button></div></div>
   <div class="tab" id="tabRace" hidden></div>
   <div class="tab" id="tabNet" hidden><div class="sheet" id="net"></div></div>
 </section>
 
 <section id="over" hidden></section>
+<section id="turn"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="8" width="24" height="44" rx="5"/><path d="M29 46h6"/></svg><h2>Поверни телефон боком</h2><p>Так видно всю арену, а кнопки ложатся под большие пальцы. Экран не крутится? Выключи блокировку поворота в шторке телефона.</p><button class="cta" id="turnGo">Повернуть</button></section>
 <div id="toast" role="status"></div>
 <section id="load"><h1>Толпа <em>на</em> Толпу</h1><div class="bar"><i></i></div><p id="loadT">Открываем двор…</p><p id="tip"></p></section>
 <script type="module" src="js/main.js"></script>

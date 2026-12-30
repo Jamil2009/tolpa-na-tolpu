@@ -10,8 +10,7 @@ export const FIGHTERS = [
   { id:'slender', name:'Слендер',              ability:'fringe',   hp:100, speed:7.0, power:1.0,  build:'slim', suit:'suit',    c1:'#15161a', c2:'#f4f4f4', trim:'#2a1c14' },
 ];
 // average skin and hair colours of the photos: hands, ears, neck and the back of the head match the face
-export const HEADS={riad:['#a9816e','#4a4039'],voin:['#b88768','#493a23'],rayon:['#e6af9c','#3d383d'],yanig:['#ceb9bc','#534d4a'],anime:['#f0c0a7','#13100e'],boldi:['#a56e59','#6e5d55'],king:['#9e7566','#2c2f40'],slender:['#deada1','#1e1714']};
-export const HEADT={king:['#c58f6c','#2c2a3a'],riad:['#d8a681','#4a3f38'],voin:['#d29a6e','#4d3820'],rayon:['#e6b190','#26222a'],yanig:['#eec6ad','#8a6a4c'],anime:['#f0c4a4','#17131a'],boldi:['#c98d6a','#3a2c25'],slender:['#ecc3ab','#1e1714']}; // the drawn ones
+export const HEADS={riad:['#9b7360','#2e2824'],voin:['#b2846b','#33241a'],rayon:['#d29b85','#1d1a1b'],yanig:['#cca999','#5f4c3a'],anime:['#dca68f','#15110f'],boldi:['#a87c66','#2a211d'],king:['#a87a63','#17161b'],slender:['#c8988c','#1d1512']};
 export const ABILITIES = {
   fartjump:{ name:'Пердёж-прыжок',   cd:7,  color:'#8fd14a', text:'Взлетаешь на зелёном облаке. При приземлении волна валит всех рядом с ног.' },
   slime:   { name:'Токсичный плевок', cd:5,  color:'#7be03a', text:'Плюёшь слаймом. Попадание бьёт, а липкая лужа замедляет всех, кто в неё наступит.' },
@@ -39,6 +38,15 @@ export const MODES = [
 ];
 export const LVN=['Разминка','Серьёзно','Жёстко','Кошмар','Безумие'];
 export const SIZES = [ [2,2],[3,3],[4,7],[6,14],[8,30] ];
+// what the fight is about; sizes: [friends, enemies], a rule without sizes has only one
+export const RULES = [
+  { id:'crowd', name:'Стенка',       t:'Команда на команду, раунд за раундом. В последнем ждёт босс.', sizes:SIZES },
+  { id:'duel',  name:'Дуэль',        t:'Один на один. Пять соперников подряд, каждый злее прошлого.', sizes:[[1,5]] },
+  { id:'hill',  name:'Царь горы',    t:'Удержи круг, пока не наберётся 100 очков. Круг переезжает.', sizes:[[3,4],[4,7],[6,10]] },
+  { id:'boss',  name:'Охота на босса', t:'Три великана по очереди, у каждого своя охрана.', sizes:[[4,3]] },
+  { id:'guns',  name:'Перестрелка',  t:'Стволы у всех. Целься в голову.', sizes:[[2,3],[4,7],[6,14]] },
+  { id:'surv',  name:'Выживание',    t:'Волны без конца. Сколько раундов продержишься?', sizes:[[2,Infinity],[4,Infinity]] },
+];
 // len: how far it reaches, grip: point held in the hand (fraction of its length), scale: size in the hand
 export const WEAPONS = {
   baseball_bat:             { name:'Бита',              dmg:15, len:.95, scale:1.0,  kb:1.15, spd:1.0 },

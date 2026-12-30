@@ -56,11 +56,12 @@ export const look=o=>{ const f=post.fin; f.bloom.value=o.bloom??.45; post.bloomT
 let acc=0,n=0,slow=0; export const fps={v:60};
 let lo=0,hi=0,drops=0;
 // one-off spikes are ignored: resizing the buffers costs a spike of its own
-export function governor(dt){ if(dt>.075)return; acc+=dt;n++; if(acc<1.5)return; fps.v=n/acc; acc=n=0; const old=Q.scale;
+let from=0; export const settle=(s=5)=>{from=performance.now()+s*1000;acc=n=lo=hi=slow=0;};
+export function governor(dt){ if(dt>.075||Q.hold||performance.now()<from)return; acc+=dt;n++; if(acc<1.5)return; fps.v=n/acc; acc=n=0; const old=Q.scale;
   lo=fps.v<44?lo+1:0;hi=fps.v>58?hi+1:0;
-  if(lo>=2&&Q.scale>.75){Q.scale=Math.max(.75,Q.scale-(fps.v<34?.16:.09));lo=0;drops++;} else if(hi>=8&&drops<2&&Q.scale<1){Q.scale=Math.min(1,Q.scale+.08);hi=0;}
+  if(lo>=2&&Q.scale>.75){Q.scale=Math.max(.75,Q.scale-(fps.v<36?.25:.09));lo=0;drops++;} else if(hi>=8&&drops<2&&Q.scale<1){Q.scale=Math.min(1,Q.scale+.08);hi=0;}
   if(Q.auto&&fps.v<34&&Q.scale<=.76){ if(++slow>=2){ slow=0; const o=['ultra','high','medium','low'],i=o.indexOf(Q.level); if(i<3){setQuality(o[i+1]);return;} } } else slow=0;
-  if(old!==Q.scale){resize();mem[Q.level]=Q.scale;try{localStorage.setItem('friends-brawl-gs',JSON.stringify(mem));}catch{}} }
+  if(old!==Q.scale){from=performance.now()+1500;resize();mem[Q.level]=Q.scale;try{localStorage.setItem('friends-brawl-gs',JSON.stringify(mem));}catch{}} }
 
 // ---- sky: a real HDR photo lights the scene, a sharper copy is the backdrop
 let env,bg;
@@ -117,6 +118,10 @@ export function proc(key,body,params={},uniforms={}){
 
 // Compile every shader in the background, for the same target the game draws to
 export async function warm(obj=scene){ renderer.setRenderTarget(post.main); const S=renderer.compile(obj,camera,scene),j=new Promise(ok=>{const q=()=>{for(const m of S){const p=renderer.properties.get(m).currentProgram;if(!p||!p.program||p.isReady())S.delete(m);}S.size?setTimeout(q,12):ok();};setTimeout(q,12);}); renderer.setRenderTarget(null); post.warm(); await Promise.race([j,new Promise(r=>setTimeout(r,12000))]); }
+// a big thing appears without a stop: its pictures and shapes go to the video card a little every frame
+const frame1=()=>new Promise(r=>requestAnimationFrame(r));
+export async function reveal(root){ const L=[],X=new Set(); root.traverse(o=>{if(!o.isMesh||!o.visible)return;L.push(o);o.visible=false;for(const m of [].concat(o.material))for(const t of [...Object.values(m),...Object.values(m.userData?.u||{}).map(u=>u?.value)])if(t?.isTexture&&!t.isRenderTargetTexture&&t.image)X.add(t);});
+  for(const t of X){try{renderer.initTexture(t);}catch{}await frame1();} root.visible=true; let n=0; for(const o of L){o.visible=true;n+=(o.geometry.attributes.position?.count||0);if(n>26000){n=0;await frame1();}} }
 // the same without waiting: the driver works while we build the rest
 export function prepare(obj=scene){ const rt=renderer.getRenderTarget(); renderer.setRenderTarget(post.main); renderer.compile(obj,camera,scene); renderer.setRenderTarget(rt); }
 renderer.debug.checkShaderErrors=/localhost/.test(location.host)&&location.search.includes('gl');

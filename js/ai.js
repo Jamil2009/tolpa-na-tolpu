@@ -6,7 +6,7 @@ import { ENEMIES, ABILITIES } from './data.js';
 import { useAbility, tracer, rayHit } from './abilities.js';
 import { emit, FX, wave, say, shake, flashLight } from './fx.js';
 import { play } from './audio.js';
-const d=V(),m=V(),t=V();
+const d=V(),m=V(),t=V(),hp=V();
 // ---- the way to another floor: the shortest chain of way-points
 const near=(p,gy)=>{let b=-1,bs=1e9;W.nav.forEach((n,i)=>{const dy=Math.abs(n.p.y-gy);if(dy>1.3)return;const s=Math.hypot(n.p.x-p.x,n.p.z-p.z)+dy*2;if(s<bs){bs=s;b=i;}});return b;};
 function route(f,o){ if(!W.nav)return null;const a=near(f.cp,f.gy),b=near(o.cp,o.gy>-40?o.gy:o.cp.y-.6);if(a<0||b<0||a===b)return null;const N=W.nav,D=N.map(()=>1e9),pr=[],Q=new Set([a]);D[a]=0;while(Q.size){let i=-1;for(const q of Q)if(i<0||D[q]<D[i])i=q;Q.delete(i);if(i===b)break;for(const j of N[i].l){const c=D[i]+N[i].p.distanceTo(N[j].p)+Math.abs(N[i].p.y-N[j].p.y);if(c<D[j]){D[j]=c;pr[j]=i;Q.add(j);}}}if(D[b]>1e8)return null;const w=[b];while(w[0]!==a)w.unshift(pr[w[0]]);
@@ -25,6 +25,10 @@ export function think(f,dt){
   // friends use their special move when it makes sense
   if(f.def.ability&&f.abCd<=0&&a.ab<=0){const near=foes(f).filter(x=>x.cp.distanceTo(f.cp)<4.4).length,k=f.def.ability;const ok=k==='ram'?1:k==='ghost'?f.hp<f.maxHp*.45:k==='slime'?L<9&&L>2.5:k==='fringe'?L<6.5&&L>2:k==='dash'?L<7&&L>2.5:near>=(foes(f).length>4?2:1);if(ok){f.yaw=Math.atan2(d.x,d.z);if(useAbility(f))a.ab=rnd(2,6);}}
   if(f.ghost>0){f.move.copy(d).multiplyScalar(-1);steer(f,a,dt);return;}
+  // king of the hill: first of all into the circle, then fight there
+  if(W.hill&&!f.atk){const h=W.hill,q=Math.hypot(h.p.x-f.cp.x,h.p.z-f.cp.z),lvl=Math.abs(h.p.y-f.gy)<1.3;a.hx??=rnd(-1.9,1.9);a.hz??=rnd(-1.9,1.9);const there=o.cp.distanceTo(h.p)<h.r+2.5;
+    if((q>h.r*.8||!lvl)&&(L>2.6||!there&&L>1.7)){a.tok=null;a.item&&(a.item.claim=null,a.item=null);if(W.nav&&floors(f,a,{cp:hp.copy(h.p).setY(h.p.y+.6),gy:h.p.y,gr:true},q,dt))return;t.set(h.p.x+a.hx-f.cp.x,0,h.p.z+a.hz-f.cp.z);const s=t.length();f.move.copy(t.divideScalar(s||1));f.sprint=s>4;steer(f,a,dt);return;}
+    if(!there&&L>4&&lvl){f.move.set(0,0,0);if(L<9)f.yaw+=angDiff(f.yaw,Math.atan2(d.x,d.z))*damp(6,dt);if(!f.w?.gun)return;}}
   if(W.nav&&!f.atk&&floors(f,a,o,L,dt)){a.tok=null;return;}
   // go for a weapon lying close by
   if(!f.w&&a.grabT<=0&&f.def.species!=='dino'&&!a.item){a.grabT=rnd(2,5);let b=null,bd=5.5;for(const i of W.items){const q=i.cp.distanceTo(f.cp)+Math.abs(i.cp.y-f.cp.y)*3;if(q<bd&&!i.claim){bd=q;b=i;}}if(b&&Math.random()<(f.team===0?.75:.5)){a.item=b;b.claim=f;a.itemT=2.6;}}

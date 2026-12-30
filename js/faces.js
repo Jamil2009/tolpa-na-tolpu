@@ -7,6 +7,7 @@ const un=s=>{const a=atob(s.replace(/-/g,'+').replace(/_/g,'/')),u=new Uint8Arra
 let key='',urls=null;
 export const roomFromLink=/^[A-Z]{4}$/.test(q.get('r')||'')?q.get('r'):'';
 export const headUrl=id=>urls?.[id]||`assets/${locked?'toon':'heads'}/${id}.webp`;
+export const geoUrl=()=>urls?.geo||`assets/${locked?'toon':'heads'}/geo.json`;
 export const avaUrl=id=>urls?.[id+'_a']||`assets/${locked?'toon':'heads'}/${id}_a.webp`;
 export const real=()=>!locked||!!urls;
 // link for friends: opens this room straight away and carries the key, if this player has it

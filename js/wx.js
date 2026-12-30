@@ -23,10 +23,14 @@ export function mirror(p,n){ if(!wx.mir)return;const low=Q.level==='low';if(fr++
 
 // ---- rain: thin streaks in a box that travels with the camera
 let rain=null; const RN={low:1100,medium:2200,high:4200,ultra:6500};
-export function rainOn(k,dark=0){ wx.rain=k;road.uRain.value=k;wet.value=k;lamps.value=Math.max(k*.8,dark);seen=0;if(!k){rain=null;return;}
+export function rainOn(k,dark=0,snow=0){ wx.rain=k;road.uRain.value=wet.value=snow?0:k;lamps.value=Math.max(k*.8,dark);seen=0;if(!k){rain=null;return;}if(snow)return flakes();
   const n=RN[Q.level]||2000,P=new Float32Array(n*6),A=new Float32Array(n*2);for(let i=0;i<n;i++){const x=Math.random(),y=Math.random(),z=Math.random();P.set([x,y,z,x,y,z],i*6);A[i*2+1]=1;}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('e',new THREE.BufferAttribute(A,1));
   const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{t:time,c:{value:V()},v:{value:V()},col:{value:new THREE.Color('#c9d8ea')}},vertexShader:`attribute float e;uniform float t;uniform vec3 c,v;varying float a;void main(){vec3 B=vec3(26.,15.,26.);vec3 p=position*B;float s=17.+position.x*7.;p.y-=t*s;p.x+=t*1.6;p=mod(p-c+B*.5,B)-B*.5+c;vec3 d=vec3(1.6,-s,0.)-v;p+=d*e*.022;vec4 q=viewMatrix*vec4(p,1.);float z=-q.z;a=smoothstep(.5,2.5,z)*smoothstep(15.,6.,z)*(1.-e*.65);gl_Position=projectionMatrix*q;}`,fragmentShader:'uniform vec3 col;varying float a;void main(){gl_FragColor=vec4(col,a*.30);}'});
   rain=new THREE.LineSegments(g,m);rain.frustumCulled=false;rain.renderOrder=8;add(rain); }
+// snow: soft dots that fall slowly in the same box
+function flakes(){ const n=(RN[Q.level]||2000)*1.3|0,P=new Float32Array(n*3);for(let i=0;i<n*3;i++)P[i]=Math.random();const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));
+  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{t:time,c:{value:V()},v:{value:V()},px:{value:innerHeight}},vertexShader:`uniform float t,px;uniform vec3 c,v;varying float a;void main(){vec3 B=vec3(30.,16.,30.);vec3 p=position*B;p.y-=t*(2.2+position.x*1.8);p.x+=t*1.1+sin(t*1.3+position.z*40.)*.5;p.z+=cos(t*1.1+position.x*50.)*.5;p=mod(p-c+B*.5,B)-B*.5+c;vec4 q=viewMatrix*vec4(p,1.);float z=-q.z;a=smoothstep(.8,3.,z)*smoothstep(15.,8.,z);gl_PointSize=clamp((.035+.045*position.y)*px/max(z,.5),1.5,26.);gl_Position=projectionMatrix*q;}`,fragmentShader:'varying float a;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(.95,.98,1.,a*.85*smoothstep(.5,.15,d));}'});
+  rain=new THREE.Points(g,m);rain.frustumCulled=false;rain.renderOrder=8;add(rain); }
 export function rainMove(vel){ if(!rain)return;rain.material.uniforms.c.value.copy(camera.position);rain.material.uniforms.v.value.copy(vel).multiplyScalar(.75); }
 
 // ---- headlights of the player's car light up the road in front
