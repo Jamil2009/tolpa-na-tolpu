@@ -6,7 +6,7 @@ import { FIGHTERS, ABILITIES } from './data.js';
 import { M, cam, heroDef, showHero } from './game.js';
 import { N, announce, isHero } from './net.js';
 import { W } from './world.js';
-import { scene, warm } from './gfx.js';
+import { scene, warm, sweep } from './gfx.js';
 import { screen } from './fx.js';
 import { I, touchButton, keyName, lock, unlock } from './input.js';
 import { store, save, gain, level } from './perks.js';
@@ -27,7 +27,7 @@ const STN=['Скорость','Разгон','Повороты','Вес','Без
 let look=null,shown='',car=null,spin=0,readyT=0,step='car';
 export function raceTab(on){ const t=$('tabRace');if(!on){if(car){car.dispose();car=null;clearTimeout(readyT);if(M.state==='menu')showHero(X.S.hero);}return;}if(N.on&&!N.host)step='car';look??=RS.car;t.dataset.step=step;if(M.state==='menu')requestAnimationFrame(()=>setTimeout(stage,0));step==='car'?garage():trackList(); }
 export const toStep=s=>{step=s;};
-async function stage(){ const want=look;await carReady(want);if(want!==look||$('tabRace').hidden||M.state!=='menu'||car&&car.key===look+paint(look))return;for(const f of [...W.fighters])f.remove(false);const a=car?.root.rotation.y??.55;car?.dispose();car=buildCar(look,paint(look),heroDef(X.S.hero));car.key=look+paint(look);car.root.rotation.y=a;car.root.position.set(0,.02,0);car.root.traverse(m=>{if(m.isMesh)m.castShadow=true;});scene.add(car.root);spin=1;{const c=car;c.root.visible=false;const show=()=>{c.root.visible=true;c.ready=1;};warm().then(show,show);}
+async function stage(){ const want=look;await carReady(want);if(want!==look||$('tabRace').hidden||M.state!=='menu'||car&&car.key===look+paint(look))return;for(const f of [...W.fighters])f.remove(false);const a=car?.root.rotation.y??.55;if(car){car.dispose();sweep();}car=buildCar(look,paint(look),heroDef(X.S.hero));car.key=look+paint(look);car.root.rotation.y=a;car.root.position.set(0,.02,0);car.root.traverse(m=>{if(m.isMesh)m.castShadow=true;});scene.add(car.root);spin=1;{const c=car;c.root.visible=false;const show=()=>{c.root.visible=true;c.ready=1;};warm().then(show,show);}
   // the neighbours in the list get ready while the player looks at this one
   clearTimeout(readyT);const L=CARS.map(c=>c.id),i=L.indexOf(look);readyT=setTimeout(()=>{for(const d of [1,2,3])carReady(L[(i+d)%L.length]);},700); }
 export function raceFrame(dt){ if(!car||M.state!=='menu')return;if(car.ready)car.root.visible=step==='car';spin=Math.max(0,spin-dt*1.6);car.root.rotation.y+=dt*(.35+spin*spin*5);car.root.scale.setScalar(1-Math.sin(spin*Math.PI)*.10*spin);car.pose(dt,{dist:dt*(2+spin*14),steer:Math.sin(W.t*.9)*.5,v:3,ax:0,az:0,look:Math.sin(W.t*.7)*.6}); }

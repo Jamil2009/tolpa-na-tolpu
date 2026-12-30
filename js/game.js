@@ -1,6 +1,6 @@
 // The match: fixed-step physics loop, camera, rounds, player control and everything that ties the systems together.
 import * as THREE from 'three';
-import { scene, camera, render, time, Q, governor, followSun, warm, prepare, setSky, proc, post } from './gfx.js';
+import { scene, camera, render, time, Q, governor, followSun, warm, prepare, setSky, proc, post, trash, sweep } from './gfx.js';
 import { P, G, GR, resetWorld, cast, snapshotProps, drawProps, prop, cyl } from './phys.js';
 import { W, foes, mates, slowmo, hitstop, UP } from './world.js';
 import { Fighter, dropItem, removeItem, dropFood } from './fighter.js';
@@ -33,7 +33,7 @@ export const foeDef=(k,v)=>{const [c1,c2]=LOOKS[k][v%3];return {...ENEMIES[k],id
 // ---- building a match
 export function planRounds(size){ const [a,b]=size; if(b===Infinity)return null; if(b<=3)return [b,b,b]; if(b===7)return [3,4]; if(b===14)return [4,5,5]; return [6,7,8,9]; }
 const list=n=>{const k=M.mode.enemy,o=[];for(let i=0;i<n;i++)o.push({k,v:Math.random()*3|0});return o;};
-export function clearWorld(){ M.race?.dispose();M.race=null;clearActs();resetHaz();hideTracers();clearFx();for(const f of [...W.fighters])f.dispose();W.fighters.length=0;for(const p of P.props)p.mesh.removeFromParent();P.props.length=0;W.items.length=0;unloadMap();resetWorld();W.pl=null;W.t=0;W.freeze=W.slow=0;W.fixedTicks=[];W.stats={ko:0,combo:0,best:0,comboT:0,dmg:0,falls:0};W.playing=false; }
+export function clearWorld(){ trash(scene);M.race?.dispose();M.race=null;clearActs();resetHaz();hideTracers();clearFx();for(const f of [...W.fighters])f.dispose();W.fighters.length=0;for(const p of P.props)p.mesh.removeFromParent();P.props.length=0;W.items.length=0;unloadMap();resetWorld();W.pl=null;W.t=0;W.freeze=W.slow=0;W.fixedTicks=[];W.stats={ko:0,combo:0,best:0,comboT:0,dmg:0,falls:0};W.playing=false;sweep(); }
 export async function startMatch(heroId,modeId,size,prog=()=>{},opt={}){
   M.state='loading';clearWorld();endNet();M.net=N.on&&N.host;M.seats=null;M.pvp=!!(M.net&&opt.pvp);M.mode=MODES.find(m=>m.id===modeId);M.size=size;M.level=W.level=opt.level||1;M.hero=heroId;M.round=0;M.rounds=M.pvp?[Math.max(size[0],Math.ceil((N.peers.size+1)/2))]:planRounds(size);M.queue=[];M.perks=[];M.ko=0;M.lost=0;M.t=0;M.endT=0;M.perkN={};
   if(M.net){startNet();W.pvp=M.pvp;M.seats=[{me:1,id:N.me,hero:heroId,team:0,t:0},...[...N.peers.values()].map((p,i)=>({p,id:p.id,hero:p.hero,team:M.pvp?(i+1)%2:0,t:0}))];N.st='load';for(const p of N.peers.values()){p.ready=false;p.live=0;}N.go={map:modeId,size:[size[0],size[1]===Infinity?0:size[1]],level:M.level,pvp:M.pvp,tm:Object.fromEntries(M.seats.map(s=>[s.id,s.team]))};N.round=null;announce('go',N.go);}

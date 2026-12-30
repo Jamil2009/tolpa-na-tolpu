@@ -115,3 +115,7 @@ export async function warm(obj=scene){ renderer.setRenderTarget(post.main); cons
 // the same without waiting: the driver works while we build the rest
 export function prepare(obj=scene){ const rt=renderer.getRenderTarget(); renderer.setRenderTarget(post.main); renderer.compile(obj,camera,scene); renderer.setRenderTarget(rt); }
 renderer.debug.checkShaderErrors=/localhost/.test(location.host)&&location.search.includes('gl');
+
+// ---- freeing the video card: what leaves the scene is noted here and released when the scene changes (shared shapes simply load again)
+const old=new Set(); export function trash(root){ root.traverse(o=>{if(o.geometry)old.add(o.geometry);for(const m of [].concat(o.material||[])){for(const k in m){const t=m[k];if(t?.isCanvasTexture)old.add(t);}const u=m.uniforms||m.userData?.u;for(const k in u||{}){const t=u[k]?.value;if(t?.isCanvasTexture)old.add(t);}}}); }
+export function sweep(){ for(const x of old)x.dispose(); old.clear(); }

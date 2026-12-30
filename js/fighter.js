@@ -1,7 +1,7 @@
 // A fighter is a real rigid capsule that balances itself. Hits take its balance away, then physics does the rest.
 import * as THREE from 'three';
 import { RAPIER, P, GR, G, cast, castN, prop, removeProp } from './phys.js';
-import { scene, camera } from './gfx.js';
+import { scene, camera, trash } from './gfx.js';
 import { buildBody, buildWeapon, buildFood } from './models.js';
 import { WEAPONS, ABILITIES } from './data.js';
 import { ATK, CHAIN, WCHAIN, O } from './poses.js';
@@ -208,7 +208,7 @@ export class Fighter{
     const u=this.bar.material.uniforms;u.v.value=lerp(u.v.value,clamp(this.hp/this.maxHp),damp(20,dt));u.g.value=lerp(u.g.value,u.v.value,damp(4,dt));u.a.value=lerp(u.a.value,(this.barT>0||this.boss)&&!this.dead&&!this.isPlayer&&this.ghost<=0?1:0,damp(10,dt));this.bar.visible=u.a.value>.02;this.bar.position.copy(this.cp).y+=(1.02+(dn?.15:0))*s;if(this.tag){this.tag.visible=!this.dead&&!this.isPlayer&&this.ghost<=0;this.tag.position.copy(this.cp).y+=1.22*s;const cd=this.tag.position.distanceTo(camera.position);this.tag.material.opacity=clamp((cd-2.2)*.8)*clamp((24-cd)*.2);}
   }
   remove(poof){ if(this.gone)return;this.gone=true;if(this.heldBy)this.heldBy.held=null;if(this.held)this.drop();if(poof){FX.poof(this.cp);play('pop',this.cp);}this.dispose(); }
-  dispose(){ this.gone=true;this.rib?.dispose();this.cloths.forEach(c=>c.dispose());this.root.removeFromParent();this.bar.removeFromParent();this.tag?.removeFromParent();this.mesh.skeleton.dispose();if(this.b){P.world.removeRigidBody(this.b);this.b=null;}const i=W.fighters.indexOf(this);if(i>=0)W.fighters.splice(i,1); }
+  dispose(){ this.gone=true;trash(this.root);trash(this.bar);if(this.tag)trash(this.tag);this.rib?.dispose();this.cloths.forEach(c=>c.dispose());this.root.removeFromParent();this.bar.removeFromParent();this.tag?.removeFromParent();this.mesh.skeleton.dispose();if(this.b){P.world.removeRigidBody(this.b);this.b=null;}const i=W.fighters.indexOf(this);if(i>=0)W.fighters.splice(i,1); }
 }
 // ---- cape / headband tails: a small hanging cloth in world space
 class Cloth{

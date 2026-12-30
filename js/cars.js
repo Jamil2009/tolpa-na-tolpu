@@ -1,6 +1,6 @@
 // Every car of the garage: the shape (a smooth solid body), the drawn details (glass, lights, stickers), wheels and the friend who drives.
 import * as THREE from 'three';
-import { proc, Q } from './gfx.js';
+import { proc, Q, trash } from './gfx.js';
 import { polygonize } from './sdf.js';
 import { kit, MAT, PRIM, buildBody, buildRam, scanned, bounds } from './models.js';
 import { V, clamp, lerp, damp, rnd } from './util.js';
@@ -235,7 +235,7 @@ export function buildCar(id,color,def,o={}){ const c=carOf(id),col=color||c.c,ro
     if(car.ram){const k=clamp((s.v||0)/9),p=car.t*(6+9*k);car.ram.legs.forEach((l,i)=>{l.rotation.x=Math.sin(p+(i<2?0:2.4)+(i%2)*.5)*.95*k;});car.ram.root.position.y=Math.abs(Math.sin(p*.5))*.10*k;car.ram.head.rotation.x=Math.sin(p)*.12*k;}
     if(c.hover)hull.position.y=(s.hy||0)+.10+Math.sin(car.t*2.6)*.05; car.driver?.update(dt,s); };
   car.fx=(g,f)=>{for(const m of mats){m.userData.u.uGhost.value=g;m.userData.u.uFlash.value=f;}if(car.driver){car.driver.ghost=g;car.driver.flash=f;}for(const b of bits)b.visible=g<.5;for(const w of car.wheels)w.g.visible=g<.5;};
-  car.dispose=()=>{car.driver?.dispose();root.removeFromParent();}; return car; }
+  car.dispose=()=>{trash(root);car.driver?.dispose();root.removeFromParent();}; return car; }
 // the bodies are sculpted beforehand (tools/bodies.js): positions, normals and seams in a few bytes per point
 const coming={};export function carReady(id){ const c=carOf(id);if(geoms[c.id]!==undefined||!c.low&&!c.shape&&NOBODY.has(c.id))return Promise.resolve();return coming[c.id]??=fetch(`assets/cars/${c.id}.json`).then(r=>{if(!r.ok)throw 0;return r.json();}).then(([b])=>{const t=atob(b),u=new Uint8Array(t.length);for(let i=0;i<u.length;i++)u[i]=t.charCodeAt(i);const D=new DataView(u.buffer),n=D.getUint32(0,true),m=D.getUint32(4,true),g=new THREE.BufferGeometry(),P=new Float32Array(n*3),q=new Int16Array(u.buffer,8,n*3);for(let i=0;i<P.length;i++)P[i]=q[i]/8000;let o=8+n*6;const ix=new Uint16Array(u.buffer,o,m);o+=m*2;const N=new Float32Array(n*3),nb=new Int8Array(u.buffer,o,n*3);for(let i=0;i<N.length;i++)N[i]=nb[i]/127;o+=n*3;const A=new Float32Array(n);for(let i=0;i<n;i++)A[i]=u[o+i];
   g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));g.setAttribute('inn',new THREE.BufferAttribute(A,1));g.setIndex(new THREE.BufferAttribute(ix,1));g.computeBoundingSphere();geoms[c.id]??=g;}).catch(()=>{delete coming[c.id];}); }
