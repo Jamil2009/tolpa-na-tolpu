@@ -274,7 +274,7 @@ export class Fighter{
     const u=this.bar.material.uniforms;u.v.value=lerp(u.v.value,clamp(this.hp/this.maxHp),damp(20,dt));u.g.value=lerp(u.g.value,u.v.value,damp(4,dt));u.a.value=lerp(u.a.value,(this.barT>0||this.boss)&&!W.cine&&!this.dead&&!this.isPlayer&&this.ghost<=0?1:0,damp(10,dt));this.bar.visible=u.a.value>.02;this.bar.position.copy(this.cp).y+=(1.02+(dn?.15:0))*s;if(this.tag){this.tag.visible=!W.cine&&!this.dead&&!this.isPlayer&&this.ghost<=0;this.tag.position.copy(this.cp).y+=1.22*s;const cd=this.tag.position.distanceTo(camera.position);this.tag.material.opacity=clamp((cd-2.2)*.8)*clamp((24-cd)*.2);}
   }
   // the real body: recorded steps under everything, blows and tricks on top, two-bone limbs, feet that stand flat
-  human3(dt,o,k,hs,limp,T){ const J=this.J,B=this.bones,L=this.limb,s=this.size,rm=this.rig.matrixWorld,M=this.clip&&!limp&&!this.atk?this.clip():gait(limp||this.ride?0:hs/s,this.phase,T);
+  human3(dt,o,k,hs,limp,T){ const J=this.J,B=this.bones,L=this.limb,s=this.size,rm=this.rig.matrixWorld,M=this.clip&&!limp&&!this.atk?this.clip(T):gait(limp||this.ride?0:hs/s,this.phase,T);
     this.tw=lerp(this.tw||0,o.tw,damp(26,dt));this.ln=lerp(this.ln||0,o.ln,damp(20,dt));this.crA=lerp(this.crA||0,o.cr,damp(24,dt));const rh=this.re>0&&this.reZ===2&&!limp?this.re*this.reK:0;this.mw=lerp(this.mw??1,limp?0:1,damp(limp?20:9,dt));const mw=this.mw,lk=!limp&&this.look?this.look:0,air=!limp&&!this.gr?1:0;
     // hips, chest, head
     const hip=hipP.set(M[0]*mw,J.hip+M[1]*mw-(this.atk?.02:0)-this.crA*1.6,M[2]*mw+(this.atk&&!this.w?.05:0));qh.set(M[3]*mw,M[4]*mw,M[5]*mw,1-(1-M[6])*mw).normalize();q1.setFromEuler(e1.set(this.ln*.25,this.tw*.35,0));qh.premultiply(q1);B[0].position.copy(hip);B[0].quaternion.copy(qh);
