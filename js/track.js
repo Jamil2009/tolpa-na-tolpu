@@ -74,7 +74,12 @@ export const slabUnder=(o,m,h=.9,has)=>band(o,(i,w)=>[[-w-CU-.55,.02],[-w-CU-.55
 export function land(o,mat,size,cell,natural,opt={}){ const n=Math.round(size/cell)+1,h=size/2,D=new Float32Array(n*n).fill(1e9),Y=new Float32Array(n*n),R=opt.reach||30,rc=Math.ceil((R+14)/cell);
   for(let i=0;i<o.n;i+=2){if(o.fl[i].air)continue;const a=o.p[i],r=o.r[i],t=o.t[i],cx=Math.round((a.x+h)/cell),cz=Math.round((a.z+h)/cell);for(let z=cz-rc;z<=cz+rc;z++)for(let x=cx-rc;x<=cx+rc;x++){if(x<0||z<0||x>=n||z>=n)continue;const X=x*cell-h-a.x,Z=z*cell-h-a.z,d=Math.hypot(X,Z)-o.w[i],q=z*n+x;if(d<D[q]){D[q]=d;const l=clamp(X*r.x+Z*r.z,-o.w[i]-3,o.w[i]+3),f=clamp(X*t.x+Z*t.z,-4,4);Y[q]=a.y+r.y*l+t.y*f;}}}
   const F=new Float32Array(n*n);for(let z=0;z<n;z++)for(let x=0;x<n;x++){const q=z*n+x,X=x*cell-h,Z=z*cell-h,d=D[q],N=natural(X,Z,d);const k=clamp((d-3.5)/R),e=k*k*(3-2*k);F[q]=d>R+8?N:lerp(Y[q]-(o.fl.dirt?.12:.26),N,e);}
-  const at=(x,z)=>{const X=clamp((x+h)/cell,0,n-1.001),Z=clamp((z+h)/cell,0,n-1.001),i=X|0,j=Z|0,a=X-i,b=Z-j,q=j*n+i;return a+b<1?F[q]+(F[q+1]-F[q])*a+(F[q+n]-F[q])*b:F[q+n+1]+(F[q+n]-F[q+n+1])*(1-a)+(F[q+1]-F[q+n+1])*(1-b);};setH(at);
+  const at=(x,z)=>{const X=clamp((x+h)/cell,0,n-1.001),Z=clamp((z+h)/cell,0,n-1.001),i=X|0,j=Z|0,a=X-i,b=Z-j,q=j*n+i;return a+b<1?F[q]+(F[q+1]-F[q])*a+(F[q+n]-F[q])*b:F[q+n+1]+(F[q+n]-F[q+n+1])*(1-a)+(F[q+1]-F[q+n+1])*(1-b);};
+  // the land may never come up through the road: push down the corners of every cell that does
+  for(let k=0;k<6;k++){let bad=0;for(let i=0;i<o.n;i++){if(o.fl[i].air)continue;const a=o.p[i],r=o.r[i],w=o.w[i]+1;for(let j=-4;j<=4;j++){const l=w*j/4,x=a.x+r.x*l,z=a.z+r.z*l,y=at(x,z)-(a.y+r.y*l-.10);if(y>0){bad=1;const X=clamp((x+h)/cell,0,n-1.001)|0,Z=clamp((z+h)/cell,0,n-1.001)|0;for(const q of [Z*n+X,Z*n+X+1,(Z+1)*n+X,(Z+1)*n+X+1])F[q]-=y;}}}if(!bad)break;}
+  setH(at);
+  // nothing tall may grow through a bridge either
+  for(let i=0;i<o.n;i+=2){if(!o.fl[i].air||o.fl[i].mag)continue;const a=o.p[i];if(a.y-at(a.x,a.z)>13)continue;const cx=Math.round((a.x+h)/cell),cz=Math.round((a.z+h)/cell),c=Math.ceil((o.w[i]+8)/cell);for(let z=cz-c;z<=cz+c;z++)for(let x=cx-c;x<=cx+c;x++){if(x<0||z<0||x>=n||z>=n)continue;const q=z*n+x;D[q]=Math.min(D[q],Math.hypot(x*cell-h-a.x,z*cell-h-a.z)-o.w[i]);}}
   o.dist=(x,z)=>{const X=Math.round((x+h)/cell),Z=Math.round((z+h)/cell);return X<0||Z<0||X>=n||Z>=n?99:Math.min(99,D[Z*n+X]);};
   const ps=new Float32Array(n*n*3),I=[];for(let z=0;z<n;z++)for(let x=0;x<n;x++){const q=z*n+x;ps.set([x*cell-h,F[q],z*cell-h],q*3);if(x<n-1&&z<n-1)I.push(q,q+n,q+1,q+1,q+n,q+n+1);}
   fixed(RAPIER.ColliderDesc.trimesh(ps,new Uint32Array(I)));const T2=4,s=Math.ceil((n-1)/T2);const full=new THREE.BufferGeometry();full.setAttribute('position',new THREE.BufferAttribute(ps,3));full.setIndex(I);full.computeVertexNormals();
@@ -82,11 +87,11 @@ export function land(o,mat,size,cell,natural,opt={}){ const n=Math.round(size/ce
   return at; }
 
 // ---- colliders: the surface, and jumps standing on it
-function surface(o){ const ps=[],I=[];let k=0;for(let i=0;i<=o.n;i++){const q=i%o.n,w=o.w[q]+CU+(o.fl[q].rail?.6:.25);for(const l of [-w,0,w]){const p=V().copy(o.p[q]).addScaledVector(o.r[q],l);ps.push(p.x,p.y,p.z);}if(i<o.n&&!o.fl[q].gap&&!o.fl[(q+1)%o.n].gap)for(let j=0;j<2;j++){const x=k*3+j,y=x+3;I.push(x,y,x+1,x+1,y,y+1);}k++;}fixed(RAPIER.ColliderDesc.trimesh(new Float32Array(ps),new Uint32Array(I))); }
+function surface(o){ const ps=[],I=[];let k=0;for(let i=0;i<=o.n;i++){const q=i%o.n,w=o.w[q],e=o.fl[q].rail?.6:.25;/* the same profile as the road one sees, see road() in tracks.js */for(const [l,h] of [[-w-CU-e,.04-e*.1],[-w-CU,.04],[-w,.01],[-w*.4,0],[w*.4,0],[w,.01],[w+CU,.04],[w+CU+e,.04-e*.1]]){const p=V().copy(o.p[q]).addScaledVector(o.r[q],l).addScaledVector(o.up[q],h);ps.push(p.x,p.y,p.z);}if(i<o.n&&!o.fl[q].gap&&!o.fl[(q+1)%o.n].gap)for(let j=0;j<7;j++){const x=k*8+j,y=x+8;I.push(x,x+1,y,x+1,y+1,y);}k++;}fixed(RAPIER.ColliderDesc.trimesh(new Float32Array(ps),new Uint32Array(I))); }
 // jump: a smooth wedge
 export function jump(o,s,lat,w,h,len,mat){ const n=8,P2=[],I=[],U=[];const prof=t=>h*(t*t*.55+t*.45);for(let i=0;i<=n;i++){const t=i/n,q=((s+t*len)/o.st|0)%o.n;for(const x of [-w/2,w/2]){const p=o.pt(s+t*len,lat+x,prof(t)+.03);P2.push(p.x,p.y,p.z);U.push(x,t*len);}for(const x of [-w/2,w/2]){const p=o.pt(s+t*len,lat+x,-.3);P2.push(p.x,p.y,p.z);U.push(x,t*len);}if(i<n){const a=i*4,b=a+4;I.push(a,a+1,b,a+1,b+1,b, a+2,a,b+2,a,b,b+2, a+1,a+3,b+1,a+3,b+3,b+1);}}const e=n*4;I.push(e,e+2,e+1,e+1,e+2,e+3);
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P2,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);const f=g.toNonIndexed();f.computeVertexNormals();M(f,mat);const c=[];for(let i=0;i<=n;i++)c.push(...P2.slice(i*12,i*12+6));const J=[];for(let i=0;i<n;i++){const a=i*2,b=a+2;J.push(a,b,a+1,a+1,b,b+1);}fixed(RAPIER.ColliderDesc.trimesh(new Float32Array(c),new Uint32Array(J)));
-  (o.jumps??=[]).push({s:s+len,lat,w}); }
+  (o.jumps??=[]).push({s:s+len,lat,w,s0:s,len,h}); }
 export const jumpMat=(a='#ff7a1a',b='#ffffff')=>proc('jump'+a+b,`float k=step(.5,fract(vJ.y*.55-abs(vJ.x)*.35));col=mix(uC1,uC2,k);rough=.45;if(n.y<.4)col=vec3(.10,.10,.13);glow=col*.12;`,{world:true,vdecl:'varying vec2 vJ;',vert:'vJ=uv;',fdecl:'varying vec2 vJ;',side:THREE.DoubleSide},{uC1:C(a),uC2:C(b)});
 
 // ---- what lies on the road: speed arrows, surprise boxes, coins

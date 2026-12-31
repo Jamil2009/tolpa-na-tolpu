@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { proc, Q, trash, time, wx } from './gfx.js';
 import { buildBody, bounds } from './models.js';
-import { V, clamp, lerp, damp, rnd } from './util.js';
+import { V, clamp, lerp, damp, rnd, grab, unfold } from './util.js';
 const PI=Math.PI; export const CS=.74; // the friends are 1.38 m tall, so the cars are three quarters of the real size
 
 // st: speed, acceleration, grip, weight, off-road (1..10). price 0 = open from the start. seat: [left, up, forward] in real metres
@@ -30,14 +30,14 @@ export const carOf=id=>CARS.find(c=>c.id===id)||CARS.find(c=>c.id===OLD[id])||CA
 
 // ---- shapes: one mesh for the body, one for the glass, two wheels; every corner knows its colour and what it is made of
 const data={},coming={};
-export function carReady(id){ const c=carOf(id);if(data[c.id])return Promise.resolve();return coming[c.id]??=fetch(`assets/hd/${c.id}.json`).then(r=>{if(!r.ok)throw 0;return r.json();}).then(([b,h])=>{const t=atob(b),u=new Uint8Array(t.length);for(let i=0;i<u.length;i++)u[i]=t.charCodeAt(i);const g=[[],[],[],[]];
+export function carReady(id){ const c=carOf(id);if(data[c.id])return Promise.resolve();return coming[c.id]??=grab(`assets/hd/${c.id}.json`).catch(e=>{delete coming[c.id];throw e;}).then(r=>r.json()).then(async([b,h,D,n])=>{const u={buffer:await unfold(b,D,n)};const g=[[],[],[],[]];
     for(const p of h.parts){const G=new THREE.BufferGeometry(),q=new Int16Array(u.buffer,p.p,p.v*3),P=new Float32Array(p.v*3);for(let i=0;i<P.length;i++)P[i]=q[i]/7000;G.setAttribute('position',new THREE.BufferAttribute(P,3));G.setAttribute('normal',new THREE.BufferAttribute(new Int8Array(u.buffer,p.n,p.v*3),3,true));G.setAttribute('vc',new THREE.BufferAttribute(new Uint8Array(u.buffer,p.c,p.v*3),3,true));G.setAttribute('vk',new THREE.BufferAttribute(new Uint8Array(u.buffer,p.e,p.v*2),2));G.setIndex(new THREE.BufferAttribute(p.big?new Uint32Array(u.buffer,p.x,p.i):new Uint16Array(u.buffer,p.x,p.i),1));G.computeBoundingSphere();g[p.k][p.l]=G;
       // lamps at the back are red, whatever the model says
       if(p.k===0){const vk=G.attributes.vk.array,vc=G.attributes.vc.array;for(let i=0;i<p.v;i++)if(vk[i*2]===2&&P[i*3+2]<-.4){vk[i*2]=3;vc[i*3]=150;vc[i*3+1]=vc[i*3+2]=12;}
         // the seats of the M5 come white from the model: black leather
         if(c.id==='m5')for(let i=0;i<p.v;i++)if(vk[i*2]===0&&vk[i*2+1]===144&&vc[i*3]>240)vc[i*3]=vc[i*3+1]=vc[i*3+2]=44;}}
     data[c.id]={...h,g};}).catch(()=>{delete coming[c.id];}); }
-export const wet={value:0}, lamps={value:0}; // rain on the paint, lights switched on
+export const wet={value:0}, lamps={value:0}, city={value:0}; // rain on the paint, lights switched on, neon of the street running over the lacquer
 
 // vk.x: 0 plain, 1 paint, 2 front light, 3 rear light, 4 carbon, 5 turn light, 6 second colour. vk.y: roughness*16+metal
 const VD='attribute vec3 vc;attribute vec2 vk;varying vec3 vC;varying vec2 vK;',FD='varying vec3 vC;varying vec2 vK;float coat=0.;';
@@ -53,9 +53,10 @@ if(uWet>.01){vec3 g=p*26.;float up=smoothstep(-.2,.6,n.y);vec3 id=floor(g),f=fra
 const COAT=`if(coat>.01){vec3 vd=normalize(vViewPosition);float ct=max(0.,dot(normal,vd)),F=.04+.96*pow(1.-ct,5.);
 #ifdef ENVMAP_TYPE_CUBE_UV
 vec3 rf=inverseTransformDirection(reflect(-vd,normal),viewMatrix);vec3 e=envAt(envMap,rf,.05);totalEmissiveRadiance+=min(e,vec3(9.))*F*coat*envMapIntensity;
+if(uCity>.01){vec3 q=cameraPosition+inverseTransformDirection(-vViewPosition,viewMatrix)+rf*9.;float s=(q.x+q.z*.83)*.105,id=floor(s),f=fract(s);vec3 hc=mod(id,3.)<1.?vec3(.08,1.1,1.6):mod(id,3.)<2.?vec3(1.6,.12,.95):vec3(.75,.55,1.6);float st=smoothstep(.40,.47,f)*smoothstep(.62,.53,f)+.35*smoothstep(.80,.84,f)*smoothstep(.93,.88,f);totalEmissiveRadiance+=hc*st*smoothstep(-.05,.30,rf.y)*(.10+.95*F)*coat*uCity*2.1;}
 #endif
 }`;
-const bodyMat=()=>proc('hdcar',BODY,{vdecl:VD,vert:'vC=vc;vK=vk;',fdecl:FD,tail:COAT,side:THREE.DoubleSide},{uPaint:{value:new THREE.Color()},uSecond:{value:new THREE.Color('#0b0c0f')},uFlake:{value:1},uHead:lamps,uTail:lamps,uBrake:{value:0},uTurn:{value:0},uWet:wet,uDirt:{value:0}});
+const bodyMat=()=>proc('hdcar',BODY,{vdecl:VD,vert:'vC=vc;vK=vk;',fdecl:FD,tail:COAT,side:THREE.DoubleSide},{uPaint:{value:new THREE.Color()},uSecond:{value:new THREE.Color('#0b0c0f')},uFlake:{value:1},uHead:lamps,uTail:lamps,uBrake:{value:0},uTurn:{value:0},uWet:wet,uCity:city,uDirt:{value:0}});
 const glassMat=()=>proc('hdglass',`col=vec3(.010,.013,.015);rough=.03;metal=0.;if(uWet>.01){vec3 g=p*34.;vec3 id=floor(g),f=fract(g)-.5;float r=h31(id);bump=smoothstep(.36*r,0.,length(f))*step(.4,r)*.004*uWet*lod(34.,p);}`,{transparent:true,opacity:.42,depthWrite:false,tail:'{float ct=abs(dot(normal,normalize(vViewPosition)));diffuseColor.a=mix(uTone,.96,pow(1.-ct,3.2));}'},{uWet:wet,uTone:{value:.40}});
 
 // ---- a friend in the seat: the body bends, looks around, holds the wheel, cheers and panics

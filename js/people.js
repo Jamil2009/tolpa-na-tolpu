@@ -5,10 +5,11 @@ import { proc, Q } from './gfx.js';
 import { MO } from './mocap.js';
 import { half, calm } from './models.js';
 import { headUrl, geoUrl } from './faces.js';
+import { grab, unfold } from './util.js';
 let man,bin; const bin0=()=>bin; const G={},T={}; const TL=new THREE.TextureLoader();
-export async function loadPeople(){ const r=await fetch('assets/people.json');if(!r.ok)throw new Error('Не загрузился файл assets/people.json');const j=await r.json(),s=atob(j[0]),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);bin=b.buffer;man=j[1]; }
+export async function loadPeople(){ const j=await (await grab('assets/people.json')).json();bin=await unfold(j[0],j[2],j[3]);man=j[1]; }
 // heads of the friends: anatomical heads bent to the shape of every face, with the photo laid on (tools/blender/heads0.py, heads1.py, packheads.py)
-let hman,hbin; export async function loadHeads(){ const r=await fetch(geoUrl());if(!r.ok)throw new Error('Не загрузились головы');const j=await r.json(),s=atob(j[0]),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);hbin=b.buffer;hman=j[1]; }
+let hman,hbin; export async function loadHeads(){ const j=await (await grab(geoUrl())).json();hbin=await unfold(j[0],j[2],j[3]);hman=j[1]; }
 export const headInfo=id=>hman[id];
 const htex=(id,k)=>T['H'+id+k]??=(()=>{const f=headUrl(id+'_'+k),t=Q.level==='low'&&k==='o'?half(f):calm(f);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Q.level==='low'?4:8;return t;})();
 // own picture from the settings: eyes at 230, mouth at 375 in the oval of 440x512
@@ -19,7 +20,7 @@ const NONE=new THREE.Texture();
 export const hasBody=id=>!!man?.[id];
 const tex=(id,k)=>T[id+k]??=(()=>{const f=`assets/hd/p_${id}_${k}.webp`,t=k==='n'&&(Q.level==='low'||Q.level==='medium')?half(f):calm(f);if(k!=='n')t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Q.level==='low'?2:8;return t;})();
 // skin brightness of the painted textures, the way they glow of their clothes, how shiny the cloth is
-const LOOK={ king:[.30,.62],riad:[.3,.40],voin:[.3,.52],rayon:[.36,.55],yanig:[.31,.62],anime:[.28,.88],boldi:[.27,.70],slender:[.5,.62],gop1:[.36,.55],gop2:[.19,.80],gop3:[.17,.75],zom1:[.3,.9],zom2:[.3,.9],zom3:[.3,.85],ban:[.17,.75] };
+const LOOK={ king:[.30,.62],riad:[.3,.40],voin:[.3,.52],rayon:[.36,.55],yanig:[.31,.62],anime:[.28,.88],boldi:[.27,.70],slender:[.5,.62],jet:[.663,.80],eger:[.663,.80],gop1:[.36,.55],gop2:[.19,.80],gop3:[.17,.75],zom1:[.3,.9],zom2:[.3,.9],zom3:[.3,.85],ban:[.17,.75] };
 const BEAST='vec3 nt=texture2D(normalMap,vNormalMapUv).rgb;rough=clamp(nt.b*uRough+.08,.12,1.);metal=uMet*smoothstep(.75,.35,nt.b);col*=uC1;';
 const SKIN=`vec3 nt=texture2D(normalMap,vNormalMapUv).rgb;float sk=smoothstep(.25,.75,nt.b)*uOn,L=dot(col,vec3(.3,.59,.11));col=mix(col,uSkin*clamp(L/uLum,.30,1.7),sk);rough=mix(uRough,.50,sk);`;
 function geo(id,m=man[id],bin=bin0()){ return G[id]??=m.parts.map(p=>{ const g=new THREE.BufferGeometry(),A=(n,a,i,z)=>g.setAttribute(n,new THREE.BufferAttribute(a,i,z)); const q=new Int16Array(bin,p.p,p.v*3),f=new Float32Array(p.v*3);for(let i=0;i<f.length;i++)f[i]=q[i]/16000; A('position',f,3);A('normal',new Int8Array(bin,p.n,p.v*4),4,true);A('uv',new Uint16Array(bin,p.u,p.v*2),2,true);A('skinIndex',new Uint8Array(bin,p.s,p.v*4),4);A('skinWeight',new Uint8Array(bin,p.w,p.v*4),4,true);g.setIndex(new THREE.BufferAttribute(new Uint16Array(bin,p.x,p.i),1));g.computeBoundingSphere();return {k:p.k,g}; }); }
@@ -35,6 +36,7 @@ export function beastParts(id,look,tint,met=0){ return geo(id).map(({k,g})=>{ co
 
 // ---- recorded movement: standing, walking, jogging and running flow into each other with the speed
 const N=47,A=new Float32Array(N),B=new Float32Array(N),OUT=new Float32Array(N);
+export const sample=(c,ph,o)=>at(c,ph,o);
 function at(c,ph,o){ ph=(ph%1+1)%1*c.n;const i=Math.floor(ph),k=ph-i,a=i*N,b=(i+1)%c.n*N,f=c.f;for(let j=0;j<N;j++)o[j]=f[a+j]*(1-k)+f[b+j]*k; }
 export const stride=v=>v<1.4?1.08:v<3.4?1.08+(v-1.4)*.31:v<6?1.70+(v-3.4)*.316:2.52;
 export function gait(v,phase,T){ const s=phase/(Math.PI*2),b=T/2.75;let a,c,k;if(v<1.4){a=MO.idle;c=MO.walk;k=v/1.4;at(a,b,A);at(c,s,B);}else if(v<3.4){a=MO.walk;c=MO.jog;k=(v-1.4)/2;at(a,s,A);at(c,s,B);}else{a=MO.jog;c=MO.run;k=Math.min(1,(v-3.4)/2.6);at(a,s,A);at(c,s,B);}

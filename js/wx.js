@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { scene, camera, renderer, Q, time, wx, road } from './gfx.js';
 import { V, clamp, rnd } from './util.js';
 import { add } from './build.js';
-import { wet, lamps } from './cars.js';
+import { wet, lamps, city } from './cars.js';
 
 // ---- the mirror: the scene is drawn once more, upside down, small; the road shader looks it up with the matrix of that moment,
 // so on a weak laptop it can be refreshed every second frame
@@ -11,8 +11,8 @@ const SZ={low:.30,medium:.42,high:.65,ultra:1}; let rt=null,vc=null,fr=0,seen=0;
 const t1=V(),t2=V(),t3=V(),up=V(),m4=new THREE.Matrix4(),pl=new THREE.Plane(),q=new THREE.Vector4(),c4=new THREE.Vector4();
 export function mirrorOn(on){ road.uMk.value=0;fr=seen=0;wx.mir=on;if(!on){rt?.dispose();rt=null;road.uMir.value=road.none;return;}vc??=new THREE.PerspectiveCamera();vc.layers.set(2);
   const low=Q.level==='low';scene.traverse(o=>{if(o.isLight){o.layers.enable(2);return;}if(!o.isMesh&&!o.isSprite)return;const m=o.material,g=o.geometry;if(m?.userData?.road||o.userData.flat||o.isSprite||g?.attributes.vk)return;if(low&&!o.isSkinnedMesh){g.boundingSphere||g.computeBoundingSphere();const r=g.boundingSphere.radius;if(r<.5&&o.isInstancedMesh)return;}o.layers.enable(2);}); }
-export const mirrored=root=>{if(wx.mir)root.traverse(o=>{if((o.isMesh||o.isLight)&&!o.geometry?.attributes.vk)o.layers.enable(2);});};
-export function mirror(p,n){ if(!wx.mir)return;const low=Q.level==='low';if(fr++%(low?3:1)&&seen)return;const s=SZ[Q.level]||.4,W=Math.max(64,renderer.domElement.width*s|0),H=Math.max(64,renderer.domElement.height*s|0);
+export const mirrored=root=>{if(wx.mir)root.traverse(o=>{if((o.isMesh||o.isLight)&&!o.userData.flat&&!o.geometry?.attributes.vk)o.layers.enable(2);});};
+export function mirror(p,n){ if(!wx.mir)return;const low=Q.level==='low';if(fr++%(low?Q.thrift?5:3:1)&&seen)return;const s=SZ[Q.level]||.4,W=Math.max(64,renderer.domElement.width*s|0),H=Math.max(64,renderer.domElement.height*s|0);
   if(!rt){rt=new THREE.WebGLRenderTarget(W,H,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});road.uMir.value=rt.texture;}else if(rt.width!==W||rt.height!==H)rt.setSize(W,H);
   camera.updateMatrixWorld();const C=t1.setFromMatrixPosition(camera.matrixWorld),d=t2.copy(C).sub(p).dot(n);if(d<.05)return;m4.extractRotation(camera.matrixWorld);
   const look=t3.set(0,0,-1).applyMatrix4(m4).add(C);look.addScaledVector(n,-2*t2.copy(look).sub(p).dot(n));vc.position.copy(C).addScaledVector(n,-2*d);up.set(0,1,0).applyMatrix4(m4).reflect(n);vc.up.copy(up);vc.lookAt(look);vc.near=camera.near;vc.far=camera.far;vc.updateMatrixWorld();vc.projectionMatrix.copy(camera.projectionMatrix);
@@ -36,6 +36,15 @@ export function rainMove(vel){ if(!rain)return;rain.material.uniforms.c.value.co
 // ---- headlights of the player's car light up the road in front
 export function headlights(p,f,k){ road.uHp.value.copy(p);road.uHd.value.copy(f);road.uHk.value=k; }
 
+// beams that hang in the wet air, one pair for every car
+let beams=null,lines=null;const bO=new THREE.Object3D(),bq=new THREE.Vector3();
+export function beamsOn(n){ const g=new THREE.CylinderGeometry(1.75,.10,13,Q.level==='low'?10:16,1,true).rotateX(Math.PI/2).translate(0,0,6.5);const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{k:{value:0},T:time},vertexShader:'varying float l;varying vec3 N,P;void main(){l=position.z/13.;mat4 m=viewMatrix*instanceMatrix;vec4 q=m*vec4(position,1.);P=q.xyz;N=normalize(mat3(m)*normal);gl_Position=projectionMatrix*q;}',fragmentShader:'uniform float k,T;varying float l;varying vec3 N,P;float h(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5);}void main(){float f=min(1.,abs(dot(N,P))/max(1e-4,length(N)*length(P)));/* smoothed edges read the values a little outside of the cone */float a=pow(max(f,1e-4),1.8)*pow(clamp(1.-l,1e-4,1.),2.1)*smoothstep(0.,.05,l);a*=.86+.14*h(floor(gl_FragCoord.xy*.5)+floor(T*24.));a*=smoothstep(1.,4.,-P.z);gl_FragColor=vec4(vec3(1.,.95,.84)*a*k,1.);}'});beams=new THREE.InstancedMesh(g,m,n*2);beams.count=0;beams.frustumCulled=false;beams.renderOrder=4;beams.instanceMatrix.setUsage(THREE.DynamicDrawUsage);beams.userData.flat=1;add(beams); }
+export function beamsMove(cars,k){ if(!beams)return;let n=0;const far=Q.level==='low'?34:70;for(const r of cars){if(r.out)continue;const o=r.car.root;if(o.position.distanceTo(camera.position)>far)continue;for(const s of [-.56,.56]){bO.position.copy(bq.set(s,.60,r.car.len*.46)).applyQuaternion(o.quaternion).add(o.position);bO.quaternion.copy(o.quaternion);bO.updateMatrix();beams.setMatrixAt(n++,bO.matrix);}}beams.count=n;beams.instanceMatrix.needsUpdate=true;beams.material.uniforms.k.value=k; }
+// streaks of air at the edges of the picture when the speed is high
+export function linesOn(){ const n=Q.level==='low'?34:64,g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-1,0,0,1,0,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);const a=new Float32Array(n*4);for(let i=0;i<n;i++){a[i*4]=Math.random()*6.283;a[i*4+1]=2.0+Math.random()*2.6;a[i*4+2]=Math.random();a[i*4+3]=.7+Math.random()*.7;}g.setAttribute('a',new THREE.InstancedBufferAttribute(a,4));g.instanceCount=n;lines=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,depthTest:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{k:{value:0},s:{value:0},c:{value:new THREE.Color('#cfe4ff')}},vertexShader:'attribute vec4 a;uniform float k,s;varying float v;varying float x;void main(){float z=-26.+mod(a.z*24.+s*a.w,24.);vec2 d=vec2(cos(a.x),sin(a.x)),e=vec2(-d.y,d.x);vec3 p=vec3(d*a.y,z+position.y*(1.5+3.5*k));p.xy+=e*position.x*.013;v=(1.-position.y)*smoothstep(-26.,-15.,z)*smoothstep(-1.2,-5.,z);x=position.x;gl_Position=projectionMatrix*vec4(p,1.);}',fragmentShader:'uniform float k;uniform vec3 c;varying float v,x;void main(){gl_FragColor=vec4(c*k*v*(1.-x*x)*.55,1.);}'}));lines.frustumCulled=false;lines.renderOrder=8;lines.userData.flat=1;lines.visible=false;add(lines); }
+export function linesMove(k,v,dt,hot){ if(!lines)return;const u=lines.material.uniforms;u.k.value+=(k-u.k.value)*Math.min(1,dt*6);u.s.value=(u.s.value+v*1.5*dt)%2400;u.c.value.lerp(bC.set(hot?'#7fdcff':'#cfe4ff'),Math.min(1,dt*8));lines.visible=u.k.value>.02; }
+const bC=new THREE.Color();
+
 // ---- the best way through the turns, found by pulling a thread tight between the edges, and the speed the tyres allow on it
 export function racingLine(o){ const n=o.n,L=new Float32Array(n),lim=i=>Math.max(.3,o.w[i]-1.5),a=V(),b=V(),free=i=>o.fl[i].mag||o.fl[i].near;
   for(const [st,it] of [[14,60],[8,60],[4,90],[2,60],[1,20]])for(let q=0;q<it;q++)for(let i=0;i<n;i++){if(free(i)){L[i]*=.9;continue;}const x=(i+n-st)%n,z=(i+st)%n;a.copy(o.p[x]).addScaledVector(o.r[x],L[x]);b.copy(o.p[z]).addScaledVector(o.r[z],L[z]);a.add(b).multiplyScalar(.5).sub(o.p[i]);L[i]=clamp(L[i]+(a.dot(o.r[i])-L[i])*.6,-lim(i),lim(i));}
@@ -56,4 +65,4 @@ export const guideOff=()=>{guide=null;};
 const NM=260; let marks=null,mi=0; const O3=new THREE.Object3D(),mb=new THREE.Matrix4(),x1=V();
 export function marksOn(){ const g=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),m=new THREE.MeshBasicMaterial({color:'#050506',transparent:true,opacity:.34,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5});m.userData.road=1;marks=new THREE.InstancedMesh(g,m,NM);marks.frustumCulled=false;marks.renderOrder=1;marks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);for(let i=0;i<NM;i++)marks.setMatrixAt(i,mb.makeScale(0,0,0));mi=0;add(marks); }
 export function mark(p,f,u,len,w=.15){ if(!marks)return;x1.copy(u).cross(f).normalize();mb.makeBasis(x1,u,f);O3.position.copy(p).addScaledVector(u,.03);O3.quaternion.setFromRotationMatrix(mb);O3.scale.set(w,1,len);O3.updateMatrix();marks.setMatrixAt(mi=(mi+1)%NM,O3.matrix);marks.instanceMatrix.needsUpdate=true; }
-export function wxOff(){ mirrorOn(false);wx.rain=0;road.uRain.value=0;road.uHk.value=0;wet.value=0;lamps.value=0;rain=null;marks=null;guide=null; }
+export function wxOff(){ mirrorOn(false);wx.rain=0;road.uRain.value=0;road.uHk.value=0;wet.value=0;lamps.value=city.value=0;beams=lines=null;rain=null;marks=null;guide=null; }

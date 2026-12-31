@@ -45,10 +45,10 @@ function guess(){ const gl=renderer.getContext(),e=gl.getExtension('WEBGL_debug_
 const mem={}; try{Object.assign(mem,JSON.parse(localStorage.getItem('friends-brawl-gs')||'{}'));}catch{}
 export const Q={level:guess(),auto:true,scale:1,...LEVELS.medium};
 export let post; let W=1,H=1;
-export function setQuality(l){ Q.level=l; renderer.shadowMap.type=l==='low'?THREE.PCFShadowMap:THREE.PCFSoftShadowMap; Object.assign(Q,LEVELS[l]); Q.scale=mem[l]||(l==='low'?.84:1); sun.shadow.mapSize.set(Q.shadow,Q.shadow); sun.shadow.map?.dispose(); sun.shadow.map=null; sun.shadow.radius=l==='low'?2:3.5; build(); resize(); look(lookNow); }
+export function setQuality(l){ Q.level=l;Q.thrift=0; renderer.shadowMap.type=l==='low'?THREE.PCFShadowMap:THREE.PCFSoftShadowMap; Object.assign(Q,LEVELS[l]); Q.scale=mem[l]||(l==='low'?.84:1); sun.shadow.mapSize.set(Q.shadow,Q.shadow); sun.shadow.map?.dispose(); sun.shadow.map=null; sun.shadow.radius=l==='low'?2:3.5; build(); resize(); look(lookNow); }
 function build(){ post?.dispose(); post=createPost(renderer,scene,camera,Q); }
 export function resize(){ W=innerWidth;H=innerHeight; const pr=Math.min(Q.pr,Math.max(devicePixelRatio||1,Q.pr<1?Q.pr:1))*Q.scale; renderer.setPixelRatio(pr); renderer.setSize(W,H); post?.size(W*pr,H*pr); camera.aspect=W/H; camera.updateProjectionMatrix(); }
-addEventListener('resize',resize);
+addEventListener('resize',resize);addEventListener('orientationchange',()=>{for(const t of [120,600])setTimeout(resize,t);});
 export function render(){ renderer.info.reset(); post.render(renderer.toneMappingExposure); }
 export const look=o=>{ const f=post.fin; f.bloom.value=o.bloom??.45; post.bloomTh=o.threshold??1.15; f.sat.value=o.sat??1.12; f.tint.value.set(...(o.tint??[1,1,1])); f.lift.value.set(...(o.lift??[-.004,0,.010])); f.gain.value.set(...(o.gain??[1.03,1.005,.965])); const sk=o.scatK??0; f.sc.value.set(...(o.scat??[0,0,0])).multiplyScalar(sk); post.sun=sunDir; lookNow=o; }; let lookNow={};
 
@@ -57,10 +57,15 @@ let acc=0,n=0,slow=0; export const fps={v:60};
 let lo=0,hi=0,drops=0;
 // one-off spikes are ignored: resizing the buffers costs a spike of its own
 let from=0; export const settle=(s=5)=>{from=performance.now()+s*1000;acc=n=lo=hi=slow=0;};
-export function governor(dt){ if(dt>.075||Q.hold||performance.now()<from)return; acc+=dt;n++; if(acc<1.5)return; fps.v=n/acc; acc=n=0; const old=Q.scale;
+// a lone long frame is a hiccup, many in a row are a weak phone
+let long=0;
+export function governor(dt){ if(Q.hold||performance.now()<from)return; if(dt>.075){if(++long<6)return;}else long=Math.max(0,long-.5); acc+=dt;n++; if(acc<1.5)return; fps.v=n/acc; acc=n=0; const old=Q.scale;
   lo=fps.v<44?lo+1:0;hi=fps.v>58?hi+1:0;
   if(lo>=2&&Q.scale>.75){Q.scale=Math.max(.75,Q.scale-(fps.v<36?.25:.09));lo=0;drops++;} else if(hi>=8&&drops<2&&Q.scale<1){Q.scale=Math.min(1,Q.scale+.08);hi=0;}
-  if(Q.auto&&fps.v<34&&Q.scale<=.76){ if(++slow>=2){ slow=0; const o=['ultra','high','medium','low'],i=o.indexOf(Q.level); if(i<3){setQuality(o[i+1]);return;} } } else slow=0;
+  if(Q.auto&&fps.v<34&&Q.scale<=.76){ if(++slow>=2){ slow=0; const o=['ultra','high','medium','low'],i=o.indexOf(Q.level); if(i<3){setQuality(o[i+1]);return;}
+    // the weakest phones: shadows and the mirror are refreshed less often, fewer fighters at once
+    if(!Q.thrift){Q.thrift=1;Q.crowd=7;from=performance.now()+1500;} } } else slow=0;
+  if(fps.v>50)Q.half=0;else if(fps.v<31)Q.half=1;
   if(old!==Q.scale){from=performance.now()+1500;resize();mem[Q.level]=Q.scale;try{localStorage.setItem('friends-brawl-gs',JSON.stringify(mem));}catch{}} }
 
 // ---- sky: a real HDR photo lights the scene, a sharper copy is the backdrop
@@ -72,7 +77,8 @@ export async function setSky(k,o){
   const h=new Uint16Array(256*128*4),sh=Array.from({length:9},()=>[0,0,0]),hf=THREE.DataUtils.toHalfFloat; for(let y=0;y<128;y++){ const th=(.5-(y+.5)/128)*Math.PI,Y=Math.sin(th),c=Math.cos(th),w=c*(Math.PI/128)*(2*Math.PI/256); for(let x=0;x<256;x++){ const i=(y*256+x)*4,q=((127-y)*256+x)*4,a=((x+.5)/256-.5)*Math.PI*2,X=Math.cos(a)*c,Z=Math.sin(a)*c,B=[.282095,.488603*Y,.488603*Z,.488603*X,1.092548*X*Y,1.092548*Y*Z,.315392*(3*Z*Z-1),1.092548*X*Z,.546274*(X*X-Y*Y)]; for(let k=0;k<3;k++){ const v=f[i+k]; h[q+k]=hf(v); for(let n=0;n<9;n++)sh[n][k]+=v*B[n]*w; } h[q+3]=hf(1); } }
   probe.sh.coefficients.forEach((v,n)=>v.set(...sh[n])); probe.intensity=o.envI??1;
   const d=new THREE.DataTexture(h,256,128,THREE.RGBAFormat,THREE.HalfFloatType); d.mapping=THREE.CubeUVReflectionMapping; d.wrapS=THREE.RepeatWrapping; d.magFilter=THREE.LinearFilter; d.minFilter=THREE.LinearMipmapLinearFilter; d.generateMipmaps=true; d.needsUpdate=true; env?.dispose(); env=d; scene.environment=d; scene.environmentIntensity=o.envI??1;
-  if(wx.rain){ /* clouds instead of the sun */ const i=tex.image,c=document.createElement('canvas');c.width=Math.min(2048,i.width);c.height=c.width*i.height/i.width;const x=c.getContext('2d');x.filter='grayscale(.72) contrast(.72) blur(5px)';x.drawImage(i,0,0,c.width,c.height);tex.image=c; o={...o,sunI:o.sunI*.34,sun:'#cfdcf0',bg:(o.bg??1.1)*.52,envI:(o.envI??1)*.74,near:o.near*.5,far:o.far*.62,fog:'#'+new THREE.Color(o.fog).lerp(new THREE.Color('#5d6b7c'),.62).getHexString(),sat:(o.sat??1.12)*.90,scatK:(o.scatK??0)*.4,tint:[.95,1,1.07],shadowI:.55,bloom:(o.bloom??.45)*1.35,lift:[-.004,.004,.022],gain:[1.02,1,.97]}; scene.environmentIntensity=o.envI;probe.intensity=o.envI; }
+  if(o.paint)tex.image=o.paint();
+  if(wx.rain){ /* clouds instead of the sun */ const i=tex.image,c=document.createElement('canvas');c.width=Math.min(2048,i.width);c.height=c.width*i.height/i.width;const x=c.getContext('2d');const night=(o.bg??1)<.5;x.filter=night?'none':'grayscale(.72) contrast(.72) blur(5px)';x.drawImage(i,0,0,c.width,c.height);tex.image=c; if(night){o={...o,near:o.near*.55,far:o.far*.8,envI:(o.envI??1)*.95,bg:o.bg*1.25,scatK:(o.scatK??0)*.35,shadowI:.7,bloom:(o.bloom??.45)*1.12};}else o={...o,sunI:o.sunI*.34,sun:'#cfdcf0',bg:(o.bg??1.1)*.52,envI:(o.envI??1)*.74,near:o.near*.5,far:o.far*.62,fog:'#'+new THREE.Color(o.fog).lerp(new THREE.Color('#5d6b7c'),.62).getHexString(),sat:(o.sat??1.12)*.90,scatK:(o.scatK??0)*.4,tint:[.95,1,1.07],shadowI:.55,bloom:(o.bloom??.45)*1.35,lift:[-.004,.004,.022],gain:[1.02,1,.97]}; scene.environmentIntensity=o.envI;probe.intensity=o.envI; }
   bg?.dispose(); tex.mapping=THREE.EquirectangularReflectionMapping; tex.colorSpace=THREE.SRGBColorSpace; bg=tex; scene.background=tex; scene.backgroundIntensity=o.bg??1.1;
   const ph=((bi%256+.5)/256-.5)*Math.PI*2, el=Math.max(o.minSun??.62,Math.PI/2-((bi/256|0)+.5)/128*Math.PI); sunDir.set(Math.cos(ph)*Math.cos(el),Math.sin(el),Math.sin(ph)*Math.cos(el));
   sun.color.set(o.sun); sun.intensity=o.sunI; hemi.color.set(o.sky??'#fff'); hemi.groundColor.set(o.gnd??'#432'); hemi.intensity=o.hemi??0; scene.fog=new THREE.Fog(o.fog,o.near,o.far); renderer.toneMappingExposure=o.exp??1; look(o);
@@ -102,7 +108,7 @@ vec3 bumpN(vec3 N,vec3 P,float h){vec3 a=dFdx(P),b=dFdy(P);vec3 r1=cross(b,N),r2
 // A standard PBR material whose colour, roughness, metalness, relief and glow come from GLSL `body`.
 // In `body`: p,n = rest position and normal; write col, rough, metal, bump (metres), glow
 export function proc(key,body,params={},uniforms={}){
-  const m=new THREE.MeshStandardMaterial((({world,vert,vdecl,fdecl,tail,nmask,...r})=>({roughness:.7,...r}))(params)); const u={uT:time,uFlash:{value:0},uGhost:{value:0},uTint:{value:new THREE.Color(0)},uTintA:{value:0},...uniforms}; m.userData.u=u;
+  const m=new THREE.MeshStandardMaterial((({world,vert,vdecl,fdecl,tail,nmask,...r})=>({roughness:.7,...r}))(params)); const u={uT:time,uFlash:{value:0},uGhost:{value:0},uTint:{value:new THREE.Color(0)},uTintA:{value:0},...uniforms}; m.userData.u=u; m.userData.rec={key,body,x:Object.fromEntries(['world','vert','vdecl','fdecl','tail','nmask'].filter(k=>params[k]).map(k=>[k,params[k]]))};
   const decl=Object.entries(u).map(([k,v])=>`uniform ${v.value.isTexture?'sampler2D':v.value.isMatrix4?'mat4':v.value.isColor||v.value.isVector3?'vec3':v.value.isVector4?'vec4':'float'} ${k};`).join('\n');
   m.onBeforeCompile=s=>{ Object.assign(s.uniforms,u,{N3});
     s.vertexShader='varying vec3 vR;varying vec3 vRN;\n'+(params.vdecl?params.vdecl+'\n':'')+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>\n${params.world?'mat4 wm=modelMatrix;\n#ifdef USE_INSTANCING\nwm=modelMatrix*instanceMatrix;\n#endif\nvR=(wm*vec4(position,1.)).xyz;vRN=mat3(wm)*normal;':'vR=position;vRN=normal;'}${params.vert||''}`);

@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <title>Толпа на Толпу</title>
 <meta name="faces" content="locked">
-<meta name="description" content="3D-драки и гонки в браузере: восемь бойцов, 14 настоящих машин, шесть карт, шесть режимов драки, восемь трасс и игра с друзьями онлайн. С компьютера и с телефона, без регистрации.">
+<meta name="description" content="3D-драки и гонки в браузере: десять бойцов, 14 настоящих машин, шесть карт, шесть режимов драки, восемь трасс и игра с друзьями онлайн. С компьютера и с телефона, без регистрации.">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta property="og:title" content="Толпа на Толпу">
-<meta property="og:description" content="3D-драки и гонки в браузере: восемь бойцов, 14 настоящих машин, шесть карт, шесть режимов драки, восемь трасс и игра с друзьями онлайн. С компьютера и с телефона, без регистрации.">
+<meta property="og:description" content="3D-драки и гонки в браузере: десять бойцов, 14 настоящих машин, шесть карт, шесть режимов драки, восемь трасс и игра с друзьями онлайн. С компьютера и с телефона, без регистрации.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jamil2009.github.io/tolpa-na-tolpu/">
 <meta property="og:image" content="https://jamil2009.github.io/tolpa-na-tolpu/assets/maps/cover.jpg">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@700;900&family=Sofia+Sans:wght@500;600;700;800&family=Sofia+Sans+Extra+Condensed:wght@800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/game.css"><link rel="stylesheet" href="css/race.css"><link rel="stylesheet" href="css/theme.css"><link rel="icon" href="data:,"><link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="assets/icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Толпа на Толпу"><meta name="theme-color" content="#0d0f13">
+<link rel="stylesheet" href="css/game.css"><link rel="stylesheet" href="css/race.css"><link rel="stylesheet" href="css/theme.css"><link rel="stylesheet" href="css/win.css"><link rel="icon" href="data:,"><link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="assets/icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Толпа на Толпу"><meta name="theme-color" content="#0d0f13">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","rapier":"https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.19.3/rapier.mjs"}}</script>
 </head>
 <body>
@@ -23,22 +23,24 @@
 <div id="white" aria-hidden="true"></div>
 
 <section id="hud" hidden>
-  <div class="me"><img id="meFace" alt=""><div><b id="meName"></b><div class="hp"><i id="meHpG"></i><i id="meHp"></i><span id="meHpT"></span></div><div id="crew"></div></div></div>
+  <div class="me"><img id="meFace" alt=""><div><b id="meName"></b><div class="hp"><i id="meHpG"></i><i id="meHp"></i><span id="meHpT"></span></div><div id="meSt" aria-hidden="true"><i></i></div><div id="crew"></div></div></div>
   <div class="score"><b id="scA">0</b><div><span id="scR"></span><i id="scBar"><u></u></i></div><b id="scB">0</b></div>
   <div id="boss" hidden><b></b><div class="hp"><i></i></div></div>
   <div id="feed" aria-live="off"></div>
   <div id="combo"><b></b><span>серия</span></div>
+  <div id="scope" hidden><i></i></div>
   <div id="cross"></div>
+  <div id="hm"><svg viewBox="-32 -32 64 64"><path d="M-24-24-10-10M24-24 10-10M-24 24-10 10M24 24 10 10"/></svg></div>
   <div class="dock"><div id="weap"><b></b><span></span></div><div id="abil"><svg viewBox="0 0 64 64"><circle class="t" cx="32" cy="32" r="28"/><circle class="v" cx="32" cy="32" r="28"/></svg><span class="ic"></span><b></b><em>Q</em></div></div>
   <div id="lost" hidden>Связь прервалась, ждём…</div>
   <div id="big"></div>
-  <div id="hint"></div>
+  <div id="hint"></div><div id="school" role="status"></div><div id="ev" role="status"></div><div id="streak"></div><div id="plate" aria-hidden="true"></div>
   <button id="btnFull2" class="round" hidden></button><button id="btnPause" class="round" aria-label="Пауза"></button>
-  <div id="touch" hidden><div id="stick"><i></i></div><button data-k="light" class="tb a1">Удар</button><button data-k="heavy" class="tb a2">Мощный</button><button data-k="kick" class="tb a3">Пинок</button><button data-k="jump" class="tb a4">Прыжок</button><button data-k="grab" class="tb a5">Взять</button><button data-k="drop" class="tb a7" hidden>Метнуть</button><button data-k="ability" class="tb a6"><span class="ic"></span></button></div>
+  <div id="touch" hidden><div id="stick"><i></i></div><button data-k="light" class="tb a1">Удар</button><button data-k="heavy" class="tb a2">Мощный</button><button data-k="kick" class="tb a3">Пинок</button><button data-k="jump" class="tb a4">Прыжок</button><button data-k="grab" class="tb a5">Взять</button><button data-k="guard" class="tb a8">Блок</button><button data-k="dodge" class="tb a9">Уворот</button><button data-k="drop" class="tb a7" hidden>Метнуть</button><button data-k="ability" class="tb a6"><span class="ic"></span></button></div>
 </section>
 
 <section id="menu" hidden>
-  <header><h1>Толпа <em>на</em> Толпу</h1><nav><button data-tab="hero" class="on">Боец</button><button data-tab="fight">Драка</button><button data-tab="race">Гонки</button><button data-tab="net">С друзьями</button></nav><button id="btnFull" class="round" hidden></button><button id="btnSet" class="round" aria-label="Настройки"></button></header>
+  <header><h1>Толпа <em>на</em> Толпу</h1><nav><button data-tab="hero" class="on">Боец</button><button data-tab="fight">Драка</button><button data-tab="race">Гонки</button><button data-tab="net">С друзьями</button></nav><button id="btnFull" class="round" hidden></button><button id="btnGoals" class="round goals" aria-label="Награды и задания"></button><button id="btnSet" class="round" aria-label="Настройки"></button></header>
   <div class="tab" id="tabHero"><div id="roster" role="listbox" aria-label="Бойцы"></div><article id="card"></article></div>
   <div class="tab" id="tabFight" hidden><div id="maps" role="listbox" aria-label="Карты"></div><div class="lvs"><div id="levels" role="listbox" aria-label="Уровень сложности"></div><p id="lvNote"></p></div><div class="lvs"><div id="rules" role="listbox" aria-label="Режим драки"></div><p id="ruleNote"></p></div><div class="row"><div id="sizes" role="listbox" aria-label="Размер драки"></div><button id="go" class="cta">В бой!</button></div></div>
   <div class="tab" id="tabRace" hidden></div>
@@ -47,8 +49,14 @@
 
 <section id="over" hidden></section>
 <section id="turn"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="8" width="24" height="44" rx="5"/><path d="M29 46h6"/></svg><h2>Поверни телефон боком</h2><p>Так видно всю арену, а кнопки ложатся под большие пальцы. Экран не крутится? Выключи блокировку поворота в шторке телефона.</p><button class="cta" id="turnGo">Повернуть</button></section>
-<div id="toast" role="status"></div>
-<section id="load"><h1>Толпа <em>на</em> Толпу</h1><div class="bar"><i></i></div><p id="loadT">Открываем двор…</p><p id="tip"></p></section>
+<div id="toast" role="status"></div><div id="goals" role="status"></div>
+<section id="load"><div class="pic" hidden></div><h1>Толпа <em>на</em> Толпу</h1><div class="bar"><i></i></div><p id="loadT">Открываем двор…</p><p id="tip"></p><div class="ag"><button class="cta" id="again" hidden>Повторить</button><button class="btn" id="againM" hidden>В меню</button></div></section>
+<script>
+// the very first files did not come (no internet, an old browser): the game itself is not there yet to say so
+(function(){var d=document,q=function(i){return d.getElementById(i)},bad=function(t){if(window.READY||!q("again").hidden)return;q("loadT").textContent=t;q("load").classList.add("bad");q("again").hidden=false;q("again").onclick=function(){location.reload()}};
+if(!("noModule" in HTMLScriptElement.prototype)||!HTMLScriptElement.supports||!HTMLScriptElement.supports("importmap")||!("DecompressionStream" in window)){window.OLD=1;bad("Этот браузер слишком старый. Обнови его или открой игру в свежем Chrome или Safari.")}
+addEventListener("error",function(e){var t=e.target;if(t&&t.tagName==="SCRIPT"&&t.type==="module")bad(navigator.onLine===false?"Нет интернета. Включи его и нажми «Повторить».":"Игра не загрузилась. Проверь интернет и нажми «Повторить».")},true)})();
+</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
