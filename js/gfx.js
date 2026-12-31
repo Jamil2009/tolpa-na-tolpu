@@ -45,7 +45,7 @@ function guess(){ const gl=renderer.getContext(),e=gl.getExtension('WEBGL_debug_
 const mem={}; try{Object.assign(mem,JSON.parse(localStorage.getItem('friends-brawl-gs')||'{}'));}catch{}
 export const Q={level:guess(),auto:true,scale:1,...LEVELS.medium};
 export let post; let W=1,H=1;
-export function setQuality(l){ Q.level=l;Q.thrift=0; renderer.shadowMap.type=l==='low'?THREE.PCFShadowMap:THREE.PCFSoftShadowMap; Object.assign(Q,LEVELS[l]); Q.scale=mem[l]||(l==='low'?.84:1); sun.shadow.mapSize.set(Q.shadow,Q.shadow); sun.shadow.map?.dispose(); sun.shadow.map=null; sun.shadow.radius=l==='low'?2:3.5; build(); resize(); look(lookNow); }
+export function setQuality(l){ Q.level=l;Q.thrift=Q.turbo?1:0; renderer.shadowMap.type=l==='low'?THREE.PCFShadowMap:THREE.PCFSoftShadowMap; Object.assign(Q,LEVELS[l]); Q.scale=Math.max(.75,mem[l]||(l==='low'?.84:1)); /* «Быстрое»: low with a smaller picture and lighter shadows */ if(Q.turbo){Q.scale=.7;Q.crowd=7;Q.shadow=768;} sun.shadow.mapSize.set(Q.shadow,Q.shadow); sun.shadow.map?.dispose(); sun.shadow.map=null; sun.shadow.radius=l==='low'?2:3.5; build(); resize(); look(lookNow); }
 function build(){ post?.dispose(); post=createPost(renderer,scene,camera,Q); }
 export function resize(){ W=innerWidth;H=innerHeight; const pr=Math.min(Q.pr,Math.max(devicePixelRatio||1,Q.pr<1?Q.pr:1))*Q.scale; renderer.setPixelRatio(pr); renderer.setSize(W,H); post?.size(W*pr,H*pr); camera.aspect=W/H; camera.updateProjectionMatrix(); }
 addEventListener('resize',resize);addEventListener('orientationchange',()=>{for(const t of [120,600])setTimeout(resize,t);});
@@ -61,12 +61,12 @@ let from=0; export const settle=(s=5)=>{from=performance.now()+s*1000;acc=n=lo=h
 let long=0;
 export function governor(dt){ if(Q.hold||performance.now()<from)return; if(dt>.075){if(++long<6)return;}else long=Math.max(0,long-.5); acc+=dt;n++; if(acc<1.5)return; fps.v=n/acc; acc=n=0; const old=Q.scale;
   lo=fps.v<44?lo+1:0;hi=fps.v>58?hi+1:0;
-  if(lo>=2&&Q.scale>.75){Q.scale=Math.max(.75,Q.scale-(fps.v<36?.25:.09));lo=0;drops++;} else if(hi>=8&&drops<2&&Q.scale<1){Q.scale=Math.min(1,Q.scale+.08);hi=0;}
+  const least=Q.thrift?.62:.75;if(lo>=2&&Q.scale>least){Q.scale=Math.max(least,Q.scale-(fps.v<36?.25:.09));lo=0;drops++;} else if(!Q.turbo&&hi>=8&&drops<2&&Q.scale<1){Q.scale=Math.min(1,Q.scale+.08);hi=0;}
   if(Q.auto&&fps.v<34&&Q.scale<=.76){ if(++slow>=2){ slow=0; const o=['ultra','high','medium','low'],i=o.indexOf(Q.level); if(i<3){setQuality(o[i+1]);return;}
     // the weakest phones: shadows and the mirror are refreshed less often, fewer fighters at once
     if(!Q.thrift){Q.thrift=1;Q.crowd=7;from=performance.now()+1500;} } } else slow=0;
   if(fps.v>50)Q.half=0;else if(fps.v<31)Q.half=1;
-  if(old!==Q.scale){from=performance.now()+1500;resize();mem[Q.level]=Q.scale;try{localStorage.setItem('friends-brawl-gs',JSON.stringify(mem));}catch{}} }
+  if(old!==Q.scale){from=performance.now()+1500;resize();if(!Q.turbo)mem[Q.level]=Q.scale;try{localStorage.setItem('friends-brawl-gs',JSON.stringify(mem));}catch{}} }
 
 // ---- sky: a real HDR photo lights the scene, a sharper copy is the backdrop
 let env,bg;

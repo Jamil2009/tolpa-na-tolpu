@@ -8,8 +8,8 @@ export const FIGHTERS = [
   { id:'anime',   name:'Щимкирский анимешник', ability:'dash',     hp:100, speed:7.2, power:1.05, suit:'school',  c1:'#1c2f7a', c2:'#f1c33c', trim:'#d8263a' },
   { id:'boldi',   name:'Мистер болди',         ability:'flash',    hp:120, speed:6.4, power:1.05, build:'bear', suit:'stringer', c1:'#eceae2', c2:'#c8102e', trim:'#ffffff' },
   { id:'slender', name:'Слендер',              ability:'fringe',   hp:100, speed:7.0, power:1.0,  build:'slim', suit:'suit',    c1:'#15161a', c2:'#f4f4f4', trim:'#2a1c14' },
-  { id:'jet',     name:'Джет',                 ability:'scooter',  hp:108, speed:7.3, power:1.0,  suit:'tee',     c1:'#15171d', c2:'#5b5f63', trim:'#3fbeff' },
-  { id:'eger',    name:'Егерь',                ability:'stag',     hp:112, speed:6.8, power:1.05, suit:'tee',     c1:'#0f0f12', c2:'#27303f', trim:'#60be4a' },
+  { id:'jet',     name:'Raga007',                 ability:'scooter',  hp:108, speed:7.3, power:1.0,  suit:'tee',     c1:'#15171d', c2:'#5b5f63', trim:'#3fbeff' },
+  { id:'eger',    name:'emoboy',                ability:'stag',     hp:112, speed:6.8, power:1.05, suit:'tee',     c1:'#0f0f12', c2:'#27303f', trim:'#60be4a' },
 ];
 // average skin and hair colours of the photos: hands, ears, neck and the back of the head match the face
 export const HEADS={riad:['#9b7360','#2e2824'],voin:['#b2846b','#33241a'],rayon:['#d29b85','#1d1a1b'],yanig:['#cca999','#5f4c3a'],anime:['#dca68f','#15110f'],boldi:['#a87c66','#2a211d'],king:['#a87a63','#17161b'],slender:['#c8988c','#1d1512'],jet:['#bc8062','#17151a'],eger:['#cc9a7c','#2f2019']};
