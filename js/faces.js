@@ -27,4 +27,4 @@ export async function openFaces(){ if(!locked)return;
   for(const k of new Set([q.get('f'),rd('brawl-key')])){ if(!/^[\w-]{22}$/.test(k||''))continue;
     try{ ck=await crypto.subtle.importKey('raw',un(k),'AES-GCM',false,['decrypt']);const b=await open('core');
       const n=new DataView(b.buffer).getUint32(0,true),list=JSON.parse(new TextDecoder().decode(b.subarray(4,4+n))),u={};let at=4+n;for(const [id,len] of list){u[id]=pic(b.subarray(at,at+len));at+=len;}
-      urls=u;key=k;wr('brawl-key',k);if(phone)keep(k);if(ios)document.querySelector('link[rel=manifest]')?.remove(); /* with the manifest the iPhone would start the icon without the key */ return; }catch(e){ console.warn('faces',e?.name); } } }
+      urls=u;key=k;wr('brawl-key',k);keep(k); /* on every device: the address, a bookmark or "open in another browser" always carries the key */ if(ios)document.querySelector('link[rel=manifest]')?.remove(); /* with the manifest the iPhone would start the icon without the key */ return; }catch(e){ console.warn('faces',e?.name); } } }
